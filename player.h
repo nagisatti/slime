@@ -45,7 +45,15 @@ static constexpr float FRAME_TIME{ 1.0f / 60.0f };
 //１秒当たりのダッシュの速さ（距離 / 時間）
 static constexpr float PLAYER_DASH_SPEED{ PLAYER_DASH_LENGTH / PLAYER_DASH_TIME };
 
-
+//*****************************************************************************
+// 構造体
+//*****************************************************************************
+struct DetachedBody
+{
+	XMFLOAT2 pos;
+	XMFLOAT2 size;
+	float remainingTime;
+};
 
 //*****************************************************************************
 // クラス

@@ -19,6 +19,8 @@
 #include "collision.h"
 #include "camera2d.h"
 #include "enemy.h"
+#include <cmath>
+#include <vector>
 
 //確認用
 #include "shader.h"
@@ -57,7 +59,7 @@ namespace
 {
 	//optional：値が存在するかもしれないし、しないかもしれない（ぬるぽかどうか判断する）
 	std::optional<Player> g_player;
-
+	std::vector<DetachedBody> detachedBody;
 }
 
 //プレイヤー専用のテクスチャ
@@ -85,6 +87,7 @@ static bool CheckJumpAndDash(Player& player);
 static void ApplyGravity(Player& player);
 static void MoveAndCollide(Player& player);
 static bool HitTestField(const XMFLOAT2& pos, const XMFLOAT2& size, XMFLOAT2& hitPos, XMFLOAT2& hitSize);
+static bool HitTestBody(const XMFLOAT2& pos, const XMFLOAT2& size, XMFLOAT2& hitPos, XMFLOAT2& hitSize);
 static bool HitEnemy(const XMFLOAT2& pos, const XMFLOAT2& size);
 static void ConsumeWater(Player& player, float stretchDistance);
 static void StartStretch(Player& player);
@@ -112,6 +115,8 @@ void PlayerInitialize()
 	{
 		hr = CreateShaderResourceView(Direct3D_GetDevice(), image.GetImages(), image.GetImageCount(), metadata, &g_playerTexture);
 	}
+
+	detachedBody.clear();
 }
 
 //*****************************************************************************
@@ -139,6 +144,24 @@ void PlayerUpdate()
 
 	//中身を取り出す
 	Player& player = *g_player;
+
+	for (DetachedBody& body : detachedBody)
+	{
+		body.remainingTime -= FRAME_TIME;
+	}
+
+	// 一定時間経過後の身体の削除
+	detachedBody.erase(std::remove_if(
+			detachedBody.begin(),
+			detachedBody.end(),
+			[](const DetachedBody& body)
+			{
+				return body.remainingTime <= 0.0f;
+			}
+		),
+		detachedBody.end()
+	);
+
 	//クールタイムを１フレーム分減らす
 	player.SetDashCDTimer((std::max)(0.0f, player.GetDashCDTimer() - FRAME_TIME));
 
@@ -193,13 +216,40 @@ void PlayerDraw()
 		DrawSprite(block.pos, block.size, COLOR_BLOCK);
 	}
 
+	for (const DetachedBody& body : detachedBody)
+	{
+		DrawSprite(body.pos, body.size, COLOR_PLAYER);
+	}
+
 	//プレイヤー
 	DrawSprite(player.GetPos(), player.GetSize(), COLOR_PLAYER);
 
 	// 伸ばした体の描画
 	if (player.GetState() == Player::WATERMOVE)
 	{
-		DrawSprite(	player.GetStretchTip(), XMFLOAT2{ 10.0f, 10.0f }, XMFLOAT4{ 1.0f, 0.0f, 0.0f, 1.0f });
+		const XMFLOAT2 start = player.GetStretchStart();
+		const XMFLOAT2 tip = player.GetStretchTip();
+		const XMFLOAT2 size = player.GetSize();
+
+		const float minWater = player.GetMaxWater() * 0.05f;
+
+		if (player.GetWater() < minWater)
+		{
+			// 伸長を止める。WATERMOVEを維持して体の表示を残す。
+			return;
+		}
+
+		const XMFLOAT2 center{
+			(start.x + tip.x) * 0.5f,
+			(start.y + tip.y) * 0.5f
+		};
+
+		const XMFLOAT2 stretchSize{
+			std::abs(tip.x - start.x) + size.x,
+			std::abs(tip.y - start.y) + size.y
+		};
+
+		DrawSprite(center, stretchSize, COLOR_PLAYER);
 	}
 
 	DrawWaterGauge(player);
@@ -393,6 +443,42 @@ static void StartJump(Player& player)
 // 特定の距離伸びたら切れるようにして、それ以外は自動で状態を変更するかどうか
 static void PlayerWaterMove(Player& player)
 {
+	// 切り離し
+	if (GamepadIsPressed(BUTTON_A))
+	{
+		const XMFLOAT2 start = player.GetStretchStart();
+		const XMFLOAT2 tip = player.GetStretchTip();
+		const XMFLOAT2 size = player.GetSize();
+
+		XMFLOAT2 nextPos = tip;
+
+		if (player.GetCurLength() > 0.0f)
+		{
+			// 切った体を保存する
+			detachedBody.push_back({
+				{
+					(start.x + tip.x) * 0.5f,
+					(start.y + tip.y) * 0.5f
+				},
+				{
+					std::abs(tip.x - start.x) + size.x,
+					std::abs(tip.y - start.y) + size.y
+				},5.0f});
+
+			// 今追加した体の上に本体を置く
+			const DetachedBody& body = detachedBody.back();
+
+			nextPos.y = body.pos.y + body.size.y * 0.5f	+ size.y * 0.5f;
+		}
+
+		player.SetPos(nextPos);
+		player.SetVelocity(XMFLOAT2{ 0.0f, 0.0f });
+		player.SetCurLength(0.0f);
+		player.SetIsGround(false);
+		player.SetState(Player::JUMP);
+		return;
+	}
+
 	// ガード処理
 	if (player.GetWater() < MIN_WATER_GAGE)
 	{
@@ -407,7 +493,7 @@ static void PlayerWaterMove(Player& player)
 	XMFLOAT2 direction{ 0.0f, 0.0f };
 
 	// 上・左・右のうち、入力の強い方向を選ぶ
-	// スティックは上が「-」、ゲーム座標は上が「+」
+	// スティックは上が「-」
 	if (y < -0.2f && -y >= std::abs(x))
 	{
 		direction.y = 1.0f;
@@ -431,13 +517,6 @@ static void PlayerWaterMove(Player& player)
 	const float stretchDistance = (std::max)(0.0f, player.GetCurLength() - oldLength);
 
 	ConsumeWater(player, stretchDistance);
-
-
-	if (GamepadIsPressed(BUTTON_A))
-	{
-		player.SetState(Player::IDLE);
-		return;
-	}
 
 }
 
@@ -674,6 +753,25 @@ static bool HitTestField(const XMFLOAT2& pos, const XMFLOAT2& size, XMFLOAT2& hi
 	}
 	return false;
 }
+
+//*****************************************************************************
+// 伸びた身体との当たり判定
+//*****************************************************************************
+static bool HitTestBody(const XMFLOAT2& pos, const XMFLOAT2& size, XMFLOAT2& hitPos, XMFLOAT2& hitSize)
+{
+	for (const DetachedBody& body : detachedBody)
+	{
+		if (CheckBoxCollider(pos, body.pos, size, body.size))
+		{
+			hitPos = body.pos;
+			hitSize = body.size;
+			return true;
+		}
+	}
+
+	return false;
+}
+
 
 //*****************************************************************************
 // 敵と当たっているか調べる

@@ -184,7 +184,7 @@
     </ClInclude>
     <ClInclude Include="camera2d.h">
       <Filter>common\Graphics</Filter>
-    </ClCompile>
+    </ClInclude>
     <ClInclude Include="enemy.h">
       <Filter>Game\Enemy</Filter>
     </ClInclude>
