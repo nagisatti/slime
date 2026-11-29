@@ -122,7 +122,15 @@ public:
 	XMFLOAT2 GetStretchTip() const { return m_stretchTip; }
 
 	XMFLOAT2 GetSize() const {
-		return XMFLOAT2{ PLAYER_BASE_SIZE.x * m_scale.x, PLAYER_BASE_SIZE.y * m_scale.y };
+      const float waterRate = m_maxWater > 0.0f
+			? (std::clamp)(m_water / m_maxWater, 0.0f, 1.0f)
+			: 0.0f;
+		const float waterScale = 0.5f + 0.5f * waterRate;
+
+		return XMFLOAT2{
+			PLAYER_BASE_SIZE.x * m_scale.x * waterScale,
+			PLAYER_BASE_SIZE.y * m_scale.y * waterScale
+		};
 	}
 
 

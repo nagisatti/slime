@@ -35,9 +35,13 @@ static constexpr float COLLISION_MARGIN{ 0.01f };//横の当たり判定の時�
 static constexpr XMFLOAT4 COLOR_PLAYER{ 1.0f, 1.0f, 1.0f, 1.0f };
 static constexpr XMFLOAT4 COLOR_BLOCK{ 0.5f, 0.5f, 0.5f, 1.0f };
 static constexpr float MIN_WATER_GAGE{ 20.0f }; // 特殊移動時に必要な最低限の水分量
-static constexpr float WATER_GAUGE_WIDTH{ 420.0f };
-static constexpr float WATER_GAUGE_HEIGHT{ 28.0f };
-static constexpr float WATER_GAUGE_BOTTOM{ 36.0f };
+static constexpr float WATER_GAUGE_WIDTH{ 900.0f };
+static constexpr float WATER_GAUGE_HEIGHT{ 78.0f };
+static constexpr float WATER_GAUGE_BOTTOM{ 42.0f };
+static constexpr float WATER_GAUGE_RADIUS{ 18.0f };
+static constexpr float WATER_GAUGE_INSET_X{ 12.0f };
+static constexpr float WATER_GAUGE_INSET_Y{ 30.0f };
+static constexpr XMFLOAT4 COLOR_WATER_GAUGE{ 0.62f, 0.88f, 0.92f, 1.0f };
 
 struct TestBlock
 {
@@ -64,6 +68,7 @@ namespace
 
 //プレイヤー専用のテクスチャ
 static ID3D11ShaderResourceView* g_playerTexture = nullptr;
+static ID3D11ShaderResourceView* g_waterTexture = nullptr;
 
 //*****************************************************************************
 // プロトタイプ宣言
@@ -94,6 +99,7 @@ static void StartStretch(Player& player);
 static void UpdateStretchTip(Player& player, const XMFLOAT2& direction);
 static void DrawWaterGauge(const Player& player);
 static void DrawScreenRect(float x, float y, float width, float height, const XMFLOAT4& color);
+static void DrawWaterBar(float left, float centerY, float width, float height, const XMFLOAT4& color);
 
 
 //*****************************************************************************
@@ -116,6 +122,15 @@ void PlayerInitialize()
 		hr = CreateShaderResourceView(Direct3D_GetDevice(), image.GetImages(), image.GetImageCount(), metadata, &g_playerTexture);
 	}
 
+	// 水分ゲージの外枠テクスチャ
+	metadata = {};
+	image.Release();
+	hr = LoadFromWICFile(L"asset\\texture\\Water.png", WIC_FLAGS_NONE, &metadata, image);
+	if (SUCCEEDED(hr))
+	{
+		CreateShaderResourceView(Direct3D_GetDevice(), image.GetImages(), image.GetImageCount(), metadata, &g_waterTexture);
+	}
+
 	detachedBody.clear();
 }
 
@@ -129,6 +144,7 @@ void PlayerFinalize()
 
 	//テクスチャの開放
 	SAFE_RELEASE(g_playerTexture);
+   SAFE_RELEASE(g_waterTexture);
 }
 
 //*****************************************************************************
@@ -269,20 +285,40 @@ static void DrawWaterGauge(const Player& player)
 	const float screenHeight = static_cast<float>(Direct3D_GetBackBufferHeight());
 	const float gaugeX = screenWidth * 0.5f;
 	const float gaugeY = screenHeight - WATER_GAUGE_BOTTOM - WATER_GAUGE_HEIGHT * 0.5f;
-
-	// 画面座標からワールド座標へ変換するため、カメラの移動・ズームに追従しない。
-	DrawScreenRect(gaugeX, gaugeY, WATER_GAUGE_WIDTH + 8.0f, WATER_GAUGE_HEIGHT + 8.0f,
-		XMFLOAT4{ 0.05f, 0.05f, 0.08f, 1.0f });
-	DrawScreenRect(gaugeX, gaugeY, WATER_GAUGE_WIDTH, WATER_GAUGE_HEIGHT,
-		XMFLOAT4{ 0.15f, 0.18f, 0.22f, 1.0f });
+	const float innerWidth = WATER_GAUGE_WIDTH - WATER_GAUGE_INSET_X * 2.0f;
+	const float innerHeight = WATER_GAUGE_HEIGHT - WATER_GAUGE_INSET_Y * 2.0f;
+	const float innerLeft = gaugeX - WATER_GAUGE_WIDTH * 0.5f + WATER_GAUGE_INSET_X;
 
 	if (waterRate > 0.0f)
 	{
-		const float waterWidth = WATER_GAUGE_WIDTH * waterRate;
-		const float waterLeft = gaugeX - WATER_GAUGE_WIDTH * 0.5f;
-		DrawScreenRect(waterLeft + waterWidth * 0.5f, gaugeY, waterWidth, WATER_GAUGE_HEIGHT - 6.0f,
-			XMFLOAT4{ 0.1f, 0.65f, 1.0f, 1.0f });
+     const float waterWidth = innerWidth * waterRate;
+		DrawWaterBar(innerLeft, gaugeY, waterWidth, innerHeight, COLOR_WATER_GAUGE);
 	}
+
+	if (g_waterTexture)
+	{
+		Direct3D_GetDeviceContext()->PSSetShaderResources(0, 1, &g_waterTexture);
+		DrawScreenRect(gaugeX, gaugeY, WATER_GAUGE_WIDTH, WATER_GAUGE_HEIGHT,
+			XMFLOAT4{ 1.0f, 1.0f, 1.0f, 1.0f });
+
+		// ゲージ描画で変更したテクスチャを戻す。後続の敵描画に影響させない。
+		Direct3D_GetDeviceContext()->PSSetShaderResources(0, 1, &g_playerTexture);
+	}
+}
+
+static void DrawWaterBar(float left, float centerY, float width, float height, const XMFLOAT4& color)
+{
+	if (width <= 0.0f)
+	{
+		return;
+	}
+
+	const float radius = (std::min)(WATER_GAUGE_RADIUS, width * 0.5f);
+	const float bodyWidth = width - radius;
+
+	DrawScreenRect(left + bodyWidth * 0.5f, centerY, bodyWidth, height, color);
+	DrawScreenRect(left + bodyWidth + radius * 0.5f, centerY, radius, height * 0.78f, color);
+	DrawScreenRect(left + bodyWidth + radius * 0.5f, centerY, radius * 0.72f, height * 0.55f, color);
 }
 
 static void DrawScreenRect(float x, float y, float width, float height, const XMFLOAT4& color)
