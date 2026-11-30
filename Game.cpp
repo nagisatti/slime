@@ -13,6 +13,7 @@
 #include "player.h"
 #include "map.h"
 #include "enemy.h"
+#include "item.h"
 
 static LIGHTOBJECT GlobalLight;
 static ID3D11ShaderResourceView* g_WhiteTex = nullptr;
@@ -26,6 +27,7 @@ void Game_Initialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 	Camera2D_Initialize();   //2Dカメラの初期化
 	PlayerInitialize();
 	EnemyInitialize();
+	ItemInitialize();
 
 	TexMetadata metadata;
 	ScratchImage image;
@@ -34,6 +36,8 @@ void Game_Initialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 
 	GlobalLight.SetEnable(false);
 	CreateEnemy(XMFLOAT2{ 1.0f, 1.0f }, DOG);//お試しで追加
+	CreateItem(XMFLOAT2{ 5.0f, 2.5f }, RINGO);
+	CreateItem(XMFLOAT2{ 7.0f, 2.5f }, YUKI);
 
 	//g_BgmID = LoadAudio("asset\\Audio\\bgm.wav");	//サウンドロード
 	//PlayAudio(g_BgmID, true);	//再生開始（ループあり）
@@ -61,6 +65,7 @@ void Game_Initialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 void Game_Finalize()
 {
 	SAFE_RELEASE(g_WhiteTex);
+	ItemFinalize();
 	EnemyFinalize();
 	PlayerFinalize();
 	MapFinalize();
@@ -87,6 +92,7 @@ void Game_Update()
 	SetCamera2DPosition(PlayerGetPos());
 	Camera2D_Update();
 	EnemyUpdate();
+	ItemUpdate();
 }
 
 void Game_Draw()
@@ -100,6 +106,7 @@ void Game_Draw()
 	Camera2D_Apply();      //行列をシェーダーへ送る
 	Shader_Begin();        //シェーダーを有効にする
 
-	PlayerDraw();          //プレイヤーを一番手前にする（敵に隠れないようにするのであれば）
+	ItemDraw();
 	EnemyDraw();
+	PlayerDraw();          //プレイヤーを一番手前にする（敵に隠れないようにするのであれば）
 }

@@ -33,7 +33,6 @@ namespace
 {
 	//optional：値が存在するかもしれないし、しないかもしれない（ぬるぽかどうか判断する）
 	Enemy* g_enemy[ENEMY_MAX]{};
-	XMFLOAT4 enemyColor{ 0.0f, 0.0f, 0.0f, 0.0f };	// デバッグ用
 	static	ID3D11ShaderResourceView* g_Texture = NULL;
 }
 
@@ -146,18 +145,27 @@ void Enemy::Update()
 		(enemyPosition.y - (enemyScale.y / 2) < (player->GetPos().y + (player->GetScale().y / 2))) &&
 		(enemyPosition.y + (enemyScale.y / 2) > (player->GetPos().y - (player->GetScale().y / 2))))
 	{
-		enemyColor = XMFLOAT4{ 1.0f, 0.0f, 0.0f, 1.0f };
+		SetColor(XMFLOAT4{ 1.0f, 0.0f, 0.0f, 1.0f });// 触れ続けている限り実行
 
 		if (contactTrigger == false) // 接触したとき１回
 		{
-			enemyColor = XMFLOAT4{ 0.0f, 0.0f, 1.0f, 1.0f };
-			player->SetWater(player->GetWater() - 10.0f);
+			SetColor(XMFLOAT4{ 0.0f, 0.0f, 1.0f, 1.0f });
+
+			if ((player->GetWater() - 10.0f) > 0.0f)
+			{
+				player->SetWater(player->GetWater() - 10.0f);// 水分値減少
+			}
+			else
+			{
+				player->SetWater(0.0f);
+			}
+
 			SetContactTrigger(true);
 		}
 	}
 	else
 	{
-		enemyColor = XMFLOAT4{ 1.0f, 0.5f, 0.5f, 1.0f };
+		SetColor(XMFLOAT4{ 1.0f, 0.5f, 0.5f, 1.0f });
 		SetContactTrigger(false);
 	}
 	
@@ -185,7 +193,7 @@ void EnemyDraw()
 void Enemy::Draw()
 {
 	// 敵描画
-	DrawSprite(GetPos(), GetScale(), enemyColor);
+	DrawSprite(GetPos(), GetScale(), GetColor());
 }
 
 //*****************************************************************************
