@@ -131,6 +131,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="Audio.cpp" />
+    <ClCompile Include="background.cpp" />
     <ClCompile Include="camera.cpp" />
     <ClCompile Include="camera2d.cpp" />
     <ClCompile Include="collision.cpp" />
@@ -156,6 +157,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Audio.h" />
+    <ClInclude Include="background.h" />
     <ClInclude Include="camera.h" />
     <ClInclude Include="camera2d.h" />
     <ClInclude Include="character.h" />
