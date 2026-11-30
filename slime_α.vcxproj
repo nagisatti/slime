@@ -142,6 +142,7 @@
     <ClCompile Include="fade.cpp" />
     <ClCompile Include="FIeld.cpp" />
     <ClCompile Include="Game.cpp" />
+    <ClCompile Include="GameOver.cpp" />
     <ClCompile Include="item.cpp" />
     <ClCompile Include="keyboard.cpp" />
     <ClCompile Include="main.cpp" />
@@ -170,6 +171,7 @@
     <ClInclude Include="fade.h" />
     <ClInclude Include="FIeld.h" />
     <ClInclude Include="Game.h" />
+    <ClInclude Include="GameOver.h" />
     <ClInclude Include="item.h" />
     <ClInclude Include="keyboard.h" />
     <ClInclude Include="Manager.h" />
