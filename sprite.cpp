@@ -2,6 +2,7 @@
 //sprite.cpp
 
 #include "sprite.h"
+#include <algorithm>
 
 //グローバル変数
 static constexpr int NUM_VERTEX = 6; // 使用できる最大頂点数
@@ -69,6 +70,45 @@ void DrawSprite(XMFLOAT2 pos, XMFLOAT2 size, XMFLOAT4 col)
 	v[3].position = { pos.x + hw, pos.y - hh, 0.0f };  // 右下
 	v[3].color = col;
 	v[3].texCoord = { 1.0f, 1.0f };                    // テクスチャの右下
+
+	g_pContext->Unmap(g_pVertexBuffer, 0);
+
+	UINT stride = sizeof(Vertex3D);
+	UINT offset = 0;
+	g_pContext->IASetVertexBuffers(0, 1, &g_pVertexBuffer, &stride, &offset);
+	g_pContext->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
+	g_pContext->Draw(4, 0);
+}
+
+void DrawSpriteCrop(XMFLOAT2 pos, XMFLOAT2 size, XMFLOAT4 col, float texRight)
+{
+	g_pDevice = Direct3D_GetDevice();
+	g_pContext = Direct3D_GetDeviceContext();
+
+	texRight = (std::clamp)(texRight, 0.0f, 1.0f);
+
+	D3D11_MAPPED_SUBRESOURCE msr;
+	g_pContext->Map(g_pVertexBuffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &msr);
+	Vertex3D* v = (Vertex3D*)msr.pData;
+
+	const float hw = size.x * 0.5f;
+	const float hh = size.y * 0.5f;
+
+	v[0].position = { pos.x - hw, pos.y + hh, 0.0f };
+	v[0].color = col;
+	v[0].texCoord = { 0.0f, 0.0f };
+
+	v[1].position = { pos.x + hw, pos.y + hh, 0.0f };
+	v[1].color = col;
+	v[1].texCoord = { texRight, 0.0f };
+
+	v[2].position = { pos.x - hw, pos.y - hh, 0.0f };
+	v[2].color = col;
+	v[2].texCoord = { 0.0f, 1.0f };
+
+	v[3].position = { pos.x + hw, pos.y - hh, 0.0f };
+	v[3].color = col;
+	v[3].texCoord = { texRight, 1.0f };
 
 	g_pContext->Unmap(g_pVertexBuffer, 0);
 
