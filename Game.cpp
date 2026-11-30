@@ -25,13 +25,13 @@ void Game_Initialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 	Camera2D_Initialize();   //2Dカメラの初期化
 	PlayerInitialize(pDevice, pContext);
 	EnemyInitialize(pDevice, pContext);
-	ItemInitialize();
+	ItemInitialize(pDevice, pContext);
 
 
 	GlobalLight.SetEnable(false);
 	CreateEnemy(XMFLOAT2{ 1.0f, 1.0f }, DOG);//お試しで追加
 	CreateItem(XMFLOAT2{ 5.0f, 2.5f }, RINGO);
-	CreateItem(XMFLOAT2{ 7.0f, 2.5f }, YUKI);
+	CreateItem(XMFLOAT2{ 7.0f, 2.5f }, PAN);
 
 	//g_BgmID = LoadAudio("asset\\Audio\\bgm.wav");	//サウンドロード
 	//PlayAudio(g_BgmID, true);	//再生開始（ループあり）
