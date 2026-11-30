@@ -16,23 +16,17 @@
 #include "item.h"
 
 static LIGHTOBJECT GlobalLight;
-static ID3D11ShaderResourceView* g_WhiteTex = nullptr;
 
 
 void Game_Initialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 {
 
-	MapInitialize(pDevice, pContext);
 
 	Camera2D_Initialize();   //2Dカメラの初期化
 	PlayerInitialize();
 	EnemyInitialize(pDevice, pContext);
 	ItemInitialize();
 
-	TexMetadata metadata;
-	ScratchImage image;
-	LoadFromWICFile(L"asset\\texture\\fade.bmp", WIC_FLAGS_NONE, &metadata, image);
-	CreateShaderResourceView(pDevice, image.GetImages(), image.GetImageCount(), metadata, &g_WhiteTex);
 
 	GlobalLight.SetEnable(false);
 	CreateEnemy(XMFLOAT2{ 1.0f, 1.0f }, DOG);//お試しで追加
@@ -55,16 +49,16 @@ void Game_Initialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 	d = XMFLOAT4(0.8f, 0.8f, 0.8f, 1.0f);	//���C�g�F�ݒ�
 	GlobalLight.SetDiffuse(d);
 
-	d = XMFLOAT4(0.65f, 0.65f, 0.95f, 1.0f);	//���C�g�A���r�G���g�F�ݒ�
+	d = XMFLOAT4(0.95f, 0.95f, 0.95f, 1.0f);	//���C�g�A���r�G���g�F�ݒ�
 	GlobalLight.SetAmbient(d);
 
+		MapInitialize(pDevice, pContext);
 
 
 }
 
 void Game_Finalize()
 {
-	SAFE_RELEASE(g_WhiteTex);
 	ItemFinalize();
 	EnemyFinalize();
 	PlayerFinalize();
@@ -83,16 +77,16 @@ void Game_Update()
 		return;
 	}
 	//�X�V����				//��ԏ�
-	MapUpdate();
 
 	GamepadUpdate();
 	PlayerUpdate();
+	MapUpdate();
+	ItemUpdate();
 
 	// �v���C���[��ǂ�������J����(�v���C���[�̍X�V���I������u��v�ɌĂ�)
 	SetCamera2DPosition(PlayerGetPos());
 	Camera2D_Update();
 	EnemyUpdate();
-	ItemUpdate();
 }
 
 void Game_Draw()
@@ -105,8 +99,9 @@ void Game_Draw()
 	Camera2D_Draw();       //カメラ位置とズームから行列を作る
 	Camera2D_Apply();      //行列をシェーダーへ送る
 	Shader_Begin();        //シェーダーを有効にする
-
-	ItemDraw();
-	EnemyDraw();
+	MapDraw();
 	PlayerDraw();          //プレイヤーを一番手前にする（敵に隠れないようにするのであれば）
+	EnemyDraw();
+	ItemDraw();
+
 }
