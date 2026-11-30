@@ -70,6 +70,9 @@ namespace
 static ID3D11ShaderResourceView* g_playerTexture = nullptr;
 static ID3D11ShaderResourceView* g_waterTexture = nullptr;
 
+static	ID3D11Device* g_pDevice = NULL;
+static	ID3D11DeviceContext* g_pContext = NULL;
+
 //*****************************************************************************
 // プロトタイプ宣言
 //*****************************************************************************
@@ -105,8 +108,11 @@ static void DrawWaterBar(float left, float centerY, float width, float height, c
 //*****************************************************************************
 // 初期化
 //*****************************************************************************
-void PlayerInitialize()
+void PlayerInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 {
+	g_pDevice = pDevice;
+	g_pContext = pContext;
+
 	//emplace：凄い便利になった「new」みたいな感じ
 	g_player.emplace(XMFLOAT2{ 0.0f, 2.0f }, 10.0f);
 	
@@ -115,7 +121,7 @@ void PlayerInitialize()
 
 	TexMetadata metadata;
 	ScratchImage image;
-	HRESULT hr = LoadFromWICFile(L"asset\\texture\\fade.bmp", WIC_FLAGS_NONE, &metadata, image);
+	HRESULT hr = LoadFromWICFile(L"asset\\texture\\yokonobi_01.png", WIC_FLAGS_NONE, &metadata, image);
 
 	if (SUCCEEDED(hr))
 	{
@@ -238,7 +244,8 @@ void PlayerDraw()
 	}
 
 	//プレイヤー
-	DrawSprite(player.GetPos(), player.GetSize(), COLOR_PLAYER);
+	//DrawSprite(player.GetPos(), player.GetSize(), COLOR_PLAYER);
+	DrawSpriteEx(player.GetPos(), player.GetSize(), COLOR_PLAYER, player.GetTexFrame(), 3, 3);
 
 	// 伸ばした体の描画
 	if (player.GetState() == Player::WATERMOVE)
@@ -356,6 +363,8 @@ static void PlayerIdle(Player& player)
 
 	player.SetVelocity(velocity);
 
+	player.SetTexFrame(0);
+
 	//ジャンプ・ダッシュに切り替わったら、ここで終わる
 	if (CheckJumpAndDash(player))
 	{
@@ -412,6 +421,17 @@ static void PlayerMove(Player& player)
 
 	//スティックが倒れた方向に進む
 	ApplyMoveInput(player);
+
+	int frame = player.GetTexFrame();
+	frame++;
+
+	if (frame > 3)
+	{
+		frame = 4;
+	}
+
+	player.SetTexFrame(frame);
+
 }
 
 //*****************************************************************************
