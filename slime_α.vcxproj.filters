@@ -184,24 +184,71 @@
     </ClInclude>
     <ClInclude Include="camera2d.h">
       <Filter>common\Graphics</Filter>
-    </ClCompile>
+    </ClInclude>
     <ClInclude Include="enemy.h">
       <Filter>Game\Enemy</Filter>
     </ClInclude>
-  </ItemGroup>
-  <ItemGroup>
-    <None Include="shader_pixel_2d.cso" />
-    <None Include="shader_vertex_2d.cso" />
-    <None Include="DirectXTex.inl">
-      <Filter>ヘッダー ファイル</Filter>
-    </None>
-  </ItemGroup>
-  <ItemGroup>
     <FxCompile Include="shader_pixel_2d.hlsl" />
     <FxCompile Include="shader_vertex_2d.hlsl" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="Audio.cpp" />
+    <ClCompile Include="camera.cpp" />
+    <ClCompile Include="camera2d.cpp" />
+    <ClCompile Include="collision.cpp" />
+    <ClCompile Include="controller.cpp" />
+    <ClCompile Include="debug_ostream.cpp" />
+    <ClCompile Include="direct3d.cpp" />
+    <ClCompile Include="enemy.cpp" />
+    <ClCompile Include="fade.cpp" />
+    <ClCompile Include="FIeld.cpp" />
+    <ClCompile Include="Game.cpp" />
+    <ClCompile Include="keyboard.cpp" />
+    <ClCompile Include="main.cpp" />
+    <ClCompile Include="Manager.cpp" />
+    <ClCompile Include="map.cpp" />
+    <ClCompile Include="model.cpp" />
+    <ClCompile Include="mouse.cpp" />
+    <ClCompile Include="player.cpp" />
+    <ClCompile Include="Result.cpp" />
+    <ClCompile Include="shader.cpp" />
+    <ClCompile Include="sprite.cpp" />
+    <ClCompile Include="Title.cpp" />
+    <ClCompile Include="item.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="Audio.h" />
+    <ClInclude Include="camera.h" />
+    <ClInclude Include="camera2d.h" />
+    <ClInclude Include="character.h" />
+    <ClInclude Include="collision.h" />
+    <ClInclude Include="controller.h" />
+    <ClInclude Include="debug_ostream.h" />
+    <ClInclude Include="direct3d.h" />
+    <ClInclude Include="DirectXTex.h" />
+    <ClInclude Include="enemy.h" />
+    <ClInclude Include="fade.h" />
+    <ClInclude Include="FIeld.h" />
+    <ClInclude Include="Game.h" />
+    <ClInclude Include="keyboard.h" />
+    <ClInclude Include="Manager.h" />
+    <ClInclude Include="map.h" />
+    <ClInclude Include="model.h" />
+    <ClInclude Include="mouse.h" />
+    <ClInclude Include="player.h" />
+    <ClInclude Include="Result.h" />
+    <ClInclude Include="shader.h" />
+    <ClInclude Include="sprite.h" />
+    <ClInclude Include="Title.h" />
+    <ClInclude Include="item.h" />
+  </ItemGroup>
+  <ItemGroup>
     <Library Include="DirectXTex_Debug.lib" />
     <Library Include="DirectXTex_Release.lib" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="DirectXTex.inl" />
+    <None Include="shader_pixel_2d.cso" />
+    <None Include="shader_vertex_2d.cso" />
   </ItemGroup>
 </Project>

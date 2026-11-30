@@ -71,6 +71,7 @@ private:
 
 	XMFLOAT2 m_velocity{ 0.0f, 0.0f };// 速度
 	XMFLOAT2 m_scale{ 1.0f, 1.0f };// 大きさ
+	XMFLOAT4 m_color{ 0.0f, 0.0f, 0.0f, 0.0f };//色
 
 	float m_direction{ 1.0f };//体の向き（右1.0f　左-1.0f）
 	bool m_isGrounded{ true };//地面にいるか
@@ -90,6 +91,7 @@ public:
 	float GetDirection() const { return m_direction; }
 	bool GetIsGround() const { return m_isGrounded; }
 	bool GetContactTrigger() const{ return m_contactTrigger; }
+	const XMFLOAT4& GetColor() const { return m_color; }
 
 	void SetState(STATE state) { m_state = state; }
 	void SetVelocity(const XMFLOAT2& velocity) { m_velocity = velocity; }
@@ -97,6 +99,7 @@ public:
 	void SetDirection(float direction) { m_direction = direction; }
 	void SetIsGround(bool isGround) { m_isGrounded = isGround; }
 	void SetContactTrigger(bool contactTrigger) { m_contactTrigger = contactTrigger; }
+	void SetColor(const XMFLOAT4& color) { m_color = color; }
 	
 	void Update();
 	void Draw();
