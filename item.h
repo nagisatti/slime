@@ -62,6 +62,9 @@ private:
 
 	bool m_contactTrigger = false;// 接触したとき一回だけ、をする用
 
+	int m_animFrame = 0;// アニメーションフレーム
+	int m_animTimer = 0;// アニメーションタイマー
+
 	bool m_delete = false;// 自分を消すかのフラグ
 
 public:
@@ -96,7 +99,7 @@ public:
 //*****************************************************************************
 //--------------------基本四天王--------------------
 
-void ItemInitialize();
+void ItemInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext);
 void ItemFinalize();
 void ItemUpdate();
 void ItemDraw();

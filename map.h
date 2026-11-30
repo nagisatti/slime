@@ -18,11 +18,15 @@
 // íËêî
 //*****************************************************************************
 
-#define		MAP_X			(30)
-#define		MAP_Y			(11)
+//#define		MAP_X			(30)
+//#define		MAP_Y			(11)
 #define		TILE_SIZE		(1.5f)
 #define		TEXTURE_SIZE	(0.25f)
-#define		TILE_TOTAL		(500)
+
+extern std::vector<std::vector<int>> MapChip;
+
+extern int MapWidth;
+extern int MapHeight;
 
 enum TILESET
 {
@@ -59,6 +63,7 @@ void MapDraw();
 
 void SetTile(float x, float y, float w, float h, int txt);
 
+bool LoadMapCSV(const char* filename);
 
 TILE* GetTile(void);
 

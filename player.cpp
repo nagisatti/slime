@@ -19,6 +19,7 @@
 #include "collision.h"
 #include "camera2d.h"
 #include "enemy.h"
+#include "Manager.h"
 #include <cmath>
 #include <vector>
 
@@ -38,7 +39,12 @@ static constexpr float MIN_WATER_GAGE{ 20.0f }; // 特殊移動時に必要な�
 static constexpr float WATER_GAUGE_WIDTH{ 1000.0f };
 static constexpr float WATER_GAUGE_HEIGHT{ 78.0f };
 static constexpr float WATER_GAUGE_BOTTOM{ 42.0f };
-static constexpr float WATER_GAUGE_INSET_X{ 0.0f };
+static constexpr float WATER_GAUGE_RADIUS{ 18.0f };
+static constexpr float WATER_GAUGE_INSET_X{ 12.0f };
+static constexpr float WATER_GAUGE_INSET_Y{ 30.0f };
+static constexpr XMFLOAT4 COLOR_WATER_GAUGE{ 0.62f, 0.88f, 0.92f, 1.0f };
+static constexpr float STICK_DEDZONE{ 0.2f };//スティック入力の最小範囲（これ以上小さい数値は0.0fとみなす）
+static constexpr float PLAYER_DEAD_LINE{ -5.0f };//プレイヤーが死亡判定をくらうY座標
 
 struct TestBlock
 {
@@ -82,6 +88,7 @@ static void PlayerMove(Player& player);
 static void PlayerJump(Player& player);
 static void PlayerDash(Player& player);
 static void PlayerWaterMove(Player& player);
+static void PlayerDead(Player& player);
 //--------------------状態を切り替える--------------------
 static void StartJump(Player& player);
 static void StartDash(Player& player);
@@ -92,6 +99,7 @@ static bool IsDashPressed();
 //--------------------その他の関数--------------------
 static void ApplyMoveInput(Player& player);
 static bool CheckJumpAndDash(Player& player);
+static bool CheckPlayerDead(const Player& player);
 static void ApplyGravity(Player& player);
 static void MoveAndCollide(Player& player);
 static bool HitTestField(const XMFLOAT2& pos, const XMFLOAT2& size, XMFLOAT2& hitPos, XMFLOAT2& hitSize);
@@ -219,6 +227,10 @@ void PlayerUpdate()
 	case Player::WATERMOVE:
 		PlayerWaterMove(player);
 		break;
+
+	case Player::DEAD:
+		PlayerDead(player);
+		return;//死亡した場合、重力の処理をしたくないのでreturn（breakに変更しても良い）
 	}
 
 	//重力
@@ -226,6 +238,12 @@ void PlayerUpdate()
 
 	//移動と当たり判定
 	MoveAndCollide(player);
+
+	if (CheckPlayerDead(player))
+	{
+		player.SetState(Player::DEAD);
+	}
+
 }
 
 //*****************************************************************************
@@ -596,6 +614,15 @@ static void PlayerWaterMove(Player& player)
 }
 
 //*****************************************************************************
+// 死亡状態：リザルトへ
+//*****************************************************************************
+static void PlayerDead(Player& player)
+{
+	//リザルトシーンへ遷移する
+	SetScene(SCENE_RESULT);
+}
+
+//*****************************************************************************
 // 水分消費用関数
 //*****************************************************************************
 static void ConsumeWater(Player& player, float stretchDistance)
@@ -626,9 +653,13 @@ static void StartDash(Player& player)
 static float GetInputX()
 {
 	float x = GamepadGetLeftAxisX();
-	if (x != 0.0f)
+	if (x < -STICK_DEDZONE)
 	{
-		return x;
+		return -1.0f;
+	}
+	if (x > STICK_DEDZONE)
+	{
+		return 1.0f;
 	}
 
 	if (Keyboard_IsKeyDown(KK_A))
@@ -729,6 +760,33 @@ static bool CheckJumpAndDash(Player& player)
 	return false;
 }
 
+//*****************************************************************************
+// 死亡判定
+// ：プレイヤーが死亡していたらtrueを返す
+//*****************************************************************************
+static bool CheckPlayerDead(const Player& player)
+{
+	//すでに死亡していた場合
+	if (player.GetState() == Player::DEAD)
+	{
+		//判定しない
+		return false;
+	}
+
+	//フィールドから落下
+	if (player.GetPos().y < PLAYER_DEAD_LINE)
+	{
+		return true;
+	}
+
+	if (player.GetPos().y < -5.0f)
+	{
+		//player.SetPos(XMFLOAT2{0.0f, 0.0f});
+	}
+
+	//どの条件にも当てはまらない
+	return false;
+}
 //*****************************************************************************
 // 重力加算
 //*****************************************************************************
