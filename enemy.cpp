@@ -215,8 +215,9 @@ void Enemy::Draw()
 	XMFLOAT2 enemyScale = GetScale();
 	float enemyDirection = GetDirection();
 
-	enemyScale.x *= enemyDirection;
-	enemyScale.y *= -1;
+	enemyScale.x *= enemyDirection * 2.0f;
+	enemyScale.y *= -1.0 * 2.0f;
+	
 
 	// “G•`‰æ
 	g_pContext->PSSetShaderResources(0, 1, &g_Texture);//g_Texture‚ğg‚¤‚æ‚¤‚Éİ’è‚·‚é
