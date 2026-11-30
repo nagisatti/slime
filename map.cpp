@@ -14,6 +14,7 @@
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <vector>
 #include <DirectXMath.h>
 #include "direct3d.h"
 #include "map.h"
@@ -36,9 +37,13 @@ const float SCREEN_HEIGHT = (float)Direct3D_GetBackBufferHeight();
 float u = 0.0f;
 float v = 0.0f;
 int txt=0;
-TILE Tile[TILE_TOTAL];
 
-int MapChip[MAP_Y][MAP_X] = {};
+std::vector<std::vector<int>> MapChip;
+
+std::vector<TILE> Tile;
+
+int MapWidth = 0;
+int MapHeight = 0;
 
 
 
@@ -63,39 +68,54 @@ void MapInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 	}
 
 	
-
-	for (int i = 0; i < TILE_TOTAL; i++)
-	{
-		Tile[i].pos = XMFLOAT2(0.0f, 0.0f);		// 座標
-		Tile[i].size = XMFLOAT2(0.0f, 0.0f);	// サイズ
-		Tile[i].use = false;					// 使用フラグ
-		Tile[i].txt = -1;					// 
-		Tile[i].col = XMFLOAT4(1.0f, 1.0f,1.0f,1.0f);							 //
-
-	}
-
 	XMFLOAT2 startPos{ SCREEN_WIDTH/2-10.0f, SCREEN_HEIGHT /2+10.25f};
 
-	//マップチップ配置
-	for (int y = 0; y < MAP_Y; y++)
+	// Allocate enough tiles for the map
+	Tile.clear();
+	Tile.resize(MapWidth * MapHeight);
+
+	// Initialize tiles
+	for (int i = 0; i < static_cast<int>(Tile.size()); i++)
 	{
-		for (int x = 0; x < MAP_X; x++)
-		{
-			txt = MapChip[y][x];
+		Tile[i].pos = XMFLOAT2(0.0f, 0.0f);
 
-			SetTile(
-				startPos.x + x * TILE_SIZE,
-				startPos.y - y * TILE_SIZE,
-				TILE_SIZE,
-				TILE_SIZE,
-				MapChip[y][x] - 1);
+		Tile[i].size = XMFLOAT2(
+			TILE_SIZE,
+			TILE_SIZE
+		);
 
+		Tile[i].use = false;
+		Tile[i].txt = GRASS;
 
-
-		}
+		Tile[i].col = XMFLOAT4(
+			1.0f,
+			1.0f,
+			1.0f,
+			1.0f
+		);
 	}
 
+	// Generate map tiles
+	for (int y = 0; y < MapHeight; y++)
+	{
+		for (int x = 0; x < MapWidth; x++)
+		{
+			int tileID = MapChip[y][x];
+
+			if (tileID != 0)
+			{
+				SetTile(
+					startPos.x+x * TILE_SIZE,
+					startPos.y-y * TILE_SIZE,
+					TILE_SIZE,
+					TILE_SIZE,
+					tileID-1
+				);
+			}
+		}
+	}
 }
+
 
 //*****************************************************************************
 // 終了処理
@@ -128,7 +148,7 @@ void MapDraw()
 
 	g_pContext->PSSetShaderResources(0, 1, &g_Texture);
 
-	for (int i = 0; i < TILE_TOTAL; i++)
+	for (int i = 0; i < static_cast<int>(Tile.size()); i++)
 	{
 		if (Tile[i].use)
 		{
@@ -139,21 +159,20 @@ void MapDraw()
 				Tile[i].txt, 4, 4);
 		}
 	}
-
+	
 }
 
 
 void SetTile(float x, float y, float w, float h, int txt)
 {
-
-	for (int i = 0; i < TILE_TOTAL; i++)
+	for (int i = 0; i < static_cast<int>(Tile.size()); i++)
 	{
-		if (!Tile[i].use&& txt >= 0)
+		if (!Tile[i].use)
 		{
-			Tile[i].pos = XMFLOAT2(x, y);				// 座標
-			Tile[i].size = XMFLOAT2(w, h);				// サイズ
-			Tile[i].use = true;							// 使用フラグ
-			Tile[i].txt = txt;							
+			Tile[i].pos = XMFLOAT2(x, y);
+			Tile[i].size = XMFLOAT2(w, h);
+			Tile[i].use = true;
+			Tile[i].txt = txt;
 
 			break;
 		}
@@ -162,7 +181,7 @@ void SetTile(float x, float y, float w, float h, int txt)
 
 TILE* GetTile(void)
 {
-	return Tile;
+	return Tile.data();
 }
 
 
@@ -173,21 +192,16 @@ bool LoadMapCSV(const char* filename)
 
 	if (!file.is_open())
 	{
-		MessageBoxA(
-			NULL,
-			"Cannot open map.csv! Check file path.",
-			"CSV ERROR",
-			MB_OK
-		);
-
 		return false;
 	}
 
+	std::vector<std::vector<int>> newMap;
 	std::string line;
+	int expectedWidth = -1;
 
-	for (int y = 0; y < MAP_Y; y++)
+	while (std::getline(file, line))
 	{
-		if (!std::getline(file, line))
+		if (line.empty())
 		{
 			return false;
 		}
@@ -195,20 +209,27 @@ bool LoadMapCSV(const char* filename)
 		std::stringstream ss(line);
 		std::string value;
 
-		for (int x = 0; x < MAP_X; x++)
-		{
-			if (!std::getline(ss, value, ','))
-			{
-				return false;
-			}
+		std::vector<int> row;
 
+		while (std::getline(ss, value, ','))
+		{
 			try
 			{
-				MapChip[y][x] = std::stoi(value);
-				if (MapChip[y][x] < 0 || MapChip[y][x] > 16)
+				size_t parsed = 0;
+				int tileID = std::stoi(value, &parsed);
+
+				if (value.find_first_not_of(" \t\r", parsed)
+					!= std::string::npos)
 				{
 					return false;
 				}
+
+				if (tileID < 0 || tileID >16)
+				{
+					return false;
+				}
+
+				row.push_back(tileID);
 			}
 			catch (...)
 			{
@@ -216,18 +237,32 @@ bool LoadMapCSV(const char* filename)
 			}
 		}
 
-		// Reject additional columns
-		if (std::getline(ss, value, ','))
+		if (row.empty() || line.back() == ',')
 		{
 			return false;
 		}
+
+		if (expectedWidth == -1)
+		{
+			expectedWidth = static_cast<int>(row.size());
+		}
+		else if (static_cast<int>(row.size()) != expectedWidth)
+		{
+			return false;
+		}
+
+		newMap.push_back(row);
 	}
 
-	// Reject additional rows
-	if (std::getline(file, line))
+	if (newMap.empty())
 	{
 		return false;
 	}
+
+	MapWidth = expectedWidth;
+	MapHeight = static_cast<int>(newMap.size());
+
+	MapChip = std::move(newMap);
 
 	return true;
 }
