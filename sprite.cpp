@@ -149,19 +149,23 @@ void	DrawSpriteScroll(XMFLOAT2 pos, XMFLOAT2 size, XMFLOAT4 col,
 	Vertex3D* v = (Vertex3D*)msr.pData;
 
 	// 指定の位置に指定のサイズ、色の四角形を描画する /////////テクスチャ追加
-	v[0].position = { pos.x - (size.x / 2), pos.y - (size.y / 2), 0.0f };
+	//v[0].position = { pos.x - (size.x / 2), pos.y - (size.y / 2), 0.0f };
+	v[0].position = { pos.x - size.x / 2, pos.y + size.y / 2, 0.0f };
 	v[0].color = col;
 	v[0].texCoord = { texcoord.x, texcoord.y };
 
-	v[1].position = { pos.x + (size.x / 2), pos.y - (size.y / 2), 0.0f };
+	//v[1].position = { pos.x + (size.x / 2), pos.y - (size.y / 2), 0.0f };
+	v[1].position = { pos.x + size.x / 2, pos.y + size.y / 2, 0.0f };
 	v[1].color = col;
 	v[1].texCoord = { 1.0f + texcoord.x, texcoord.y };
 
-	v[2].position = { pos.x - (size.x / 2), pos.y + (size.y / 2), 0.0f };
+	//v[2].position = { pos.x - (size.x / 2), pos.y + (size.y / 2), 0.0f };
+	v[2].position = { pos.x - size.x / 2, pos.y - size.y / 2, 0.0f };
 	v[2].color = col;
 	v[2].texCoord = { texcoord.x, 1.0f + texcoord.y };
 
-	v[3].position = { pos.x + (size.x / 2), pos.y + (size.y / 2), 0.0f };
+	// v[3].position = { pos.x + (size.x / 2), pos.y + (size.y / 2), 0.0f };
+	v[3].position = { pos.x + size.x / 2, pos.y - size.y / 2, 0.0f };
 	v[3].color = col;
 	v[3].texCoord = { 1.0f + texcoord.x, 1.0f + texcoord.y };
 
