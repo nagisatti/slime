@@ -23,7 +23,7 @@ void Game_Initialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 
 
 	Camera2D_Initialize();   //2Dカメラの初期化
-	PlayerInitialize();
+	PlayerInitialize(pDevice, pContext);
 	EnemyInitialize(pDevice, pContext);
 	ItemInitialize();
 
