@@ -13,6 +13,7 @@
 #include "player.h"
 #include "map.h"
 #include "enemy.h"
+#include "item.h"
 
 static LIGHTOBJECT GlobalLight;
 
@@ -24,10 +25,13 @@ void Game_Initialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 	Camera2D_Initialize();   //2Dカメラの初期化
 	PlayerInitialize();
 	EnemyInitialize();
+	ItemInitialize();
 
 
 	GlobalLight.SetEnable(false);
 	CreateEnemy(XMFLOAT2{ 1.0f, 1.0f }, DOG);//お試しで追加
+	CreateItem(XMFLOAT2{ 5.0f, 2.5f }, RINGO);
+	CreateItem(XMFLOAT2{ 7.0f, 2.5f }, YUKI);
 
 	//g_BgmID = LoadAudio("asset\\Audio\\bgm.wav");	//サウンドロード
 	//PlayAudio(g_BgmID, true);	//再生開始（ループあり）
@@ -55,6 +59,7 @@ void Game_Initialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 
 void Game_Finalize()
 {
+	ItemFinalize();
 	EnemyFinalize();
 	PlayerFinalize();
 	MapFinalize();
@@ -76,6 +81,7 @@ void Game_Update()
 	GamepadUpdate();
 	PlayerUpdate();
 	MapUpdate();
+	ItemUpdate();
 
 	// �v���C���[��ǂ�������J����(�v���C���[�̍X�V���I������u��v�ɌĂ�)
 	SetCamera2DPosition(PlayerGetPos());
@@ -96,4 +102,6 @@ void Game_Draw()
 	MapDraw();
 	PlayerDraw();          //プレイヤーを一番手前にする（敵に隠れないようにするのであれば）
 	EnemyDraw();
+	ItemDraw();
+
 }
