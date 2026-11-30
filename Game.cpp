@@ -26,7 +26,7 @@ void Game_Initialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 
 	Camera2D_Initialize();   //2Dカメラの初期化
 	PlayerInitialize();
-	EnemyInitialize();
+	EnemyInitialize(pDevice, pContext);
 	ItemInitialize();
 
 	TexMetadata metadata;
