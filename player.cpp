@@ -111,7 +111,7 @@ static void UpdateStretchTip(Player& player, const XMFLOAT2& direction);
 static void DrawWaterGauge(const Player& player);
 static void DrawScreenRect(float x, float y, float width, float height, const XMFLOAT4& color);
 static void DrawScreenRectCrop(float x, float y, float width, float height, float texRight, const XMFLOAT4& color);
-
+static float LimitStretchLength(Player& player, float nextLength);
 
 //*****************************************************************************
 // 初期化
@@ -231,6 +231,12 @@ void PlayerUpdate()
 	case Player::DEAD:
 		PlayerDead(player);
 		return;//死亡した場合、重力の処理をしたくないのでreturn（breakに変更しても良い）
+	}
+
+	if (player.GetState() != Player::WATERMOVE)
+	{
+		ApplyGravity(player);
+		MoveAndCollide(player);
 	}
 
 	//重力
@@ -402,6 +408,27 @@ static void PlayerIdle(Player& player)
 
 	player.SetTexFrame(0);
 
+	XMFLOAT2 direction{ 0.0f, 0.0f };
+
+	// 向きの決定
+	if (y < -0.2f && -y >= std::abs(x))
+	{
+		direction.y = 1.0f;
+	}
+	else if (std::abs(x) > 0.2f)
+	{
+		direction.x = x > 0.0f ? 1.0f : -1.0f;
+	}
+
+	// 特殊移動
+	if ((direction.x != 0.0f || direction.y != 0.0f) && player.GetWater() > MIN_WATER_GAGE)
+	{
+		player.SetStretchDirection(direction);
+		StartStretch(player);
+		player.SetState(Player::WATERMOVE);
+		return;
+	}
+
 	//ジャンプ・ダッシュに切り替わったら、ここで終わる
 	if (CheckJumpAndDash(player))
 	{
@@ -413,16 +440,6 @@ static void PlayerIdle(Player& player)
 	{
 		player.SetState(Player::MOVE);
 	}
-
-	// 右スティック動かしたら特殊移動へ
-	// 誤入力防止
-	if (x * x + y * y > 0.2f * 0.2f && player.GetWater() > MIN_WATER_GAGE)
-	{
-		StartStretch(player);
-		player.SetState(Player::WATERMOVE);
-		return;
-	}
-
 
 }
 
@@ -440,10 +457,22 @@ static void PlayerMove(Player& player)
 		return;
 	}
 
-	// 右スティック動かしたら特殊移動へ
-	// 誤入力防止
-	if (x * x + y * y > 0.2f * 0.2f && player.GetWater() > MIN_WATER_GAGE)
+	XMFLOAT2 direction{ 0.0f, 0.0f };
+
+	// 向きの決定
+	if (y < -0.2f && -y >= std::abs(x))
 	{
+		direction.y = 1.0f;
+	}
+	else if (std::abs(x) > 0.2f)
+	{
+		direction.x = x > 0.0f ? 1.0f : -1.0f;
+	}
+
+	// 特殊移動
+	if ((direction.x != 0.0f || direction.y != 0.0f) && player.GetWater() > MIN_WATER_GAGE)
+	{
+		player.SetStretchDirection(direction);
 		StartStretch(player);
 		player.SetState(Player::WATERMOVE);
 		return;
@@ -539,9 +568,9 @@ static void PlayerWaterMove(Player& player)
 	// 切り離し
 	if (GamepadIsPressed(BUTTON_A))
 	{
-		const XMFLOAT2 start = player.GetStretchStart();
-		const XMFLOAT2 tip = player.GetStretchTip();
-		const XMFLOAT2 size = player.GetSize();
+		XMFLOAT2 start = player.GetStretchStart();
+		XMFLOAT2 tip = player.GetStretchTip();
+		XMFLOAT2 size = player.GetSize();
 
 		XMFLOAT2 nextPos = tip;
 
@@ -559,7 +588,7 @@ static void PlayerWaterMove(Player& player)
 				},5.0f});
 
 			// 今追加した体の上に本体を置く
-			const DetachedBody& body = detachedBody.back();
+			DetachedBody& body = detachedBody.back();
 
 			nextPos.y = body.pos.y + body.size.y * 0.5f	+ size.y * 0.5f;
 		}
@@ -579,35 +608,29 @@ static void PlayerWaterMove(Player& player)
 		return;
 	}
 
-	const float x = GamepadGetRightAxisX();
-	const float y = GamepadGetRightAxisY();
+	float x = GamepadGetRightAxisX();
+	float y = GamepadGetRightAxisY();
 
-	// スティックの入力方向
-	XMFLOAT2 direction{ 0.0f, 0.0f };
-
-	// 上・左・右のうち、入力の強い方向を選ぶ
-	// スティックは上が「-」
-	if (y < -0.2f && -y >= std::abs(x))
-	{
-		direction.y = 1.0f;
-	}
-	else if (std::abs(x) > 0.2f)
-	{
-		direction.x = x > 0.0f ? 1.0f : -1.0f;
-	}
-	else
+	// 離している間は伸ばさない
+	if (x * x + y * y <= 0.2f * 0.2f)
 	{
 		return;
 	}
 
-	UpdateStretchTip(player, direction);
-
-	// 1フレ前の伸びた距離
+	XMFLOAT2 direction = player.GetStretchDirection();
 	float oldLength = player.GetCurLength();
 
-	player.SetCurLength( oldLength + player.GetLongerSpeed() * FRAME_TIME);
+	float nextLength = oldLength + player.GetLongerSpeed() * FRAME_TIME;
 
-	const float stretchDistance = (std::max)(0.0f, player.GetCurLength() - oldLength);
+	// 壁・床・切り離した体までの距離で制限する
+	nextLength = LimitStretchLength(player, nextLength);
+
+	player.SetCurLength(nextLength);
+
+	// 確定した長さを使って先端を更新
+	UpdateStretchTip(player, direction);
+
+	float stretchDistance =	(std::max)(0.0f, player.GetCurLength() - oldLength);
 
 	ConsumeWater(player, stretchDistance);
 
@@ -935,6 +958,66 @@ static bool HitTestBody(const XMFLOAT2& pos, const XMFLOAT2& size, XMFLOAT2& hit
 	return false;
 }
 
+//*****************************************************************************
+// 伸びている最中の判定
+//*****************************************************************************
+static float LimitStretchLength(Player& player, float nextLength)
+{
+	XMFLOAT2 start = player.GetStretchStart();
+	XMFLOAT2 direction = player.GetStretchDirection();
+	XMFLOAT2 size = player.GetSize();
+
+	bool horizontal = direction.x != 0.0f;
+
+	// 進行方向を主軸、それと直角の方向を横断軸として扱う
+	float startAxis = horizontal ? start.x : start.y;
+	float startCross = horizontal ? start.y : start.x;
+	float halfAxis = (horizontal ? size.x : size.y) * 0.5f;
+	float halfCross = (horizontal ? size.y : size.x) * 0.5f;
+	float sign = horizontal ? direction.x : direction.y;
+
+	// 各障害物までの距離で、伸ばせる長さを制限する
+	const auto limitByBox = [&](const XMFLOAT2& boxPos, const XMFLOAT2& boxSize)
+		{
+			const float boxAxis = horizontal ? boxPos.x : boxPos.y;
+			const float boxCross = horizontal ? boxPos.y : boxPos.x;
+			const float boxHalfAxis = (horizontal ? boxSize.x : boxSize.y) * 0.5f;
+			const float boxHalfCross = (horizontal ? boxSize.y : boxSize.x) * 0.5f;
+
+			// 体の幅から外れた障害物は対象外
+			if (std::abs(boxCross - startCross)
+				>= halfCross + boxHalfCross)
+			{
+				return;
+			}
+
+			const float forwardDistance = (boxAxis - startAxis) * sign;
+
+			// 始点より後ろにある障害物は対象外
+			if (forwardDistance + boxHalfAxis <= -halfAxis)
+			{
+				return;
+			}
+
+			const float gap =
+				forwardDistance - boxHalfAxis - halfAxis;
+
+			nextLength = (std::min)(
+				nextLength, (std::max)(0.0f, gap));
+		};
+
+	for (const TestBlock& block : TEST_BLOCKS)
+	{
+		limitByBox(block.pos, block.size);
+	}
+
+	for (const DetachedBody& body : detachedBody)
+	{
+		limitByBox(body.pos, body.size);
+	}
+
+	return nextLength;
+}
 
 //*****************************************************************************
 // 敵と当たっているか調べる
@@ -981,6 +1064,7 @@ static void StartStretch(Player& player)
 	player.SetStretchStart(player.GetPos());
 	player.SetStretchTip(player.GetStretchStart());
 	player.SetCurLength(0.0f);
+	player.SetVelocity(XMFLOAT2{ 0.0f, 0.0f });
 }
 
 //*****************************************************************************
