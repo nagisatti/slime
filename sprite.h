@@ -26,6 +26,8 @@ void DrawSpriteExRotation(XMFLOAT2 pos, XMFLOAT2 size, XMFLOAT4 col, int bno, in
 
 void DrawSprite(XMFLOAT2 size, XMFLOAT4 col, int bno, int wc, int hc);//çsóÒégópî≈
 
+void DrawSpriteAq(XMFLOAT2 pos, XMFLOAT2 size,
+	XMFLOAT4 col, int bno, int wc, int hc);
 
 
 void DrawSpriteTxt(XMFLOAT2 pos, XMFLOAT2 size, float tx, float ty, float ts);

@@ -18,20 +18,18 @@
 // íËêî
 //*****************************************************************************
 
-#define		MAP_X			(20)
-#define		MAP_Y			(15)
-#define		TILE_SIZE		(64.0f)
+#define		MAP_X			(30)
+#define		MAP_Y			(11)
+#define		TILE_SIZE		(1.5f)
 #define		TEXTURE_SIZE	(0.25f)
-#define		TILE_TOTAL		(300)
+#define		TILE_TOTAL		(500)
 
 enum TILESET
 {
-	AIR = 0,
-	GRASS,
+	GRASS = 1,
 	DIRT,
 	STONE,
 	WATER,
-
 
 	TILE_MAX
 };
@@ -45,9 +43,9 @@ class TILE
 public:
 	XMFLOAT2 pos;	// ï\é¶ç¿ïW
 	XMFLOAT2 size;  // 
-	TILESET no;     // éÌóﬁ
 	bool use;
 	XMFLOAT4 col;
+	int txt;
 
 };
 
@@ -59,7 +57,7 @@ void MapFinalize();
 void MapUpdate();
 void MapDraw();
 
-void SetTile(float x, float y, float w, float h, TILESET txt);
+void SetTile(float x, float y, float w, float h, int txt);
 
 
 TILE* GetTile(void);
