@@ -66,6 +66,7 @@ public:
 		MOVE,
 		JUMP,
 		DASH,
+		DEAD,
 		WATERMOVE,
 	};
 private:
