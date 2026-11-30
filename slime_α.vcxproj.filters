@@ -117,6 +117,9 @@
     <ClCompile Include="enemy.cpp">
       <Filter>Game\Enemy</Filter>
     </ClCompile>
+    <ClCompile Include="background.cpp">
+      <Filter>Game\Map</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="camera.h">
@@ -190,6 +193,9 @@
     </ClInclude>
     <FxCompile Include="shader_pixel_2d.hlsl" />
     <FxCompile Include="shader_vertex_2d.hlsl" />
+    <ClInclude Include="background.h">
+      <Filter>Game\Map</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Audio.cpp" />

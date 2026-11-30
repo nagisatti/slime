@@ -2,7 +2,7 @@
 *  Eenemy.cpp
 *    ƒGƒlƒ~[‚Ìí—Ş•Ê‚Ì“®‚«Eó‘ÔB
 *
-*    ì¬Ò ²“¡  •ÏX“ú 2026/11/23
+*    ì¬Ò ²“¡  •ÏX“ú 2026/11/30
 *    XVÒ ‚È‚µ  •ÏX“ú 2026/00/00
 *
 *
@@ -34,6 +34,9 @@ namespace
 	//optionalF’l‚ª‘¶İ‚·‚é‚©‚à‚µ‚ê‚È‚¢‚µA‚µ‚È‚¢‚©‚à‚µ‚ê‚È‚¢i‚Ê‚é‚Û‚©‚Ç‚¤‚©”»’f‚·‚éj
 	Enemy* g_enemy[ENEMY_MAX]{};
 	static	ID3D11ShaderResourceView* g_Texture = NULL;
+
+	ID3D11Device* g_pDevice;
+	ID3D11DeviceContext* g_pContext;
 }
 
 //*****************************************************************************
@@ -44,17 +47,17 @@ static constexpr float COLLISION_MARGIN{ 0.01f };//‰¡‚Ì“–‚½‚è”»’è‚Ì‚¾‚¯A‚‚³‚
 //*****************************************************************************
 // ƒGƒlƒ~[‰Šú‰»
 //*****************************************************************************
-void EnemyInitialize()
+void EnemyInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 {
-	//g_pDevice = pDevice;
-	//g_pContext = pContext;
+	g_pDevice = pDevice;
+	g_pContext = pContext;
 
-	//// ƒeƒNƒXƒ`ƒƒ“Ç‚İ‚İ
-	//TexMetadata		metadata;
-	//ScratchImage	image;
-	//LoadFromWICFile(L"asset\\texture\\Title.png", WIC_FLAGS_NONE, &metadata, image);
-	//CreateShaderResourceView(pDevice, image.GetImages(), image.GetImageCount(), metadata, &g_Texture);
-	//assert(g_Texture);//“Ç‚İ‚İ¸”s‚Éƒ_ƒCƒAƒƒO‚ğ•\¦
+	// ƒeƒNƒXƒ`ƒƒ“Ç‚İ‚İ
+	TexMetadata		metadata;
+	ScratchImage	image;
+	LoadFromWICFile(L"asset\\texture\\enemi-tojyanpu.png", WIC_FLAGS_NONE, &metadata, image);
+	CreateShaderResourceView(pDevice, image.GetImages(), image.GetImageCount(), metadata, &g_Texture);
+	assert(g_Texture);//“Ç‚İ‚İ¸”s‚Éƒ_ƒCƒAƒƒO‚ğ•\¦
 	// ƒGƒlƒ~[‹¤’ÊƒŠƒ\[ƒX‰Šú‰»
 }
 
@@ -73,6 +76,8 @@ void EnemyFinalize()
 	}
 
 	// ƒeƒNƒXƒ`ƒƒ‰ğ•ú
+	SAFE_RELEASE(g_Texture);
+
 	// Enemy‹¤’ÊƒŠƒ\[ƒX‰ğ•ú
 }
 
@@ -109,6 +114,21 @@ void Enemy::Update()
 
 	Player* player = GetPlayer();
 
+
+	// ƒAƒjƒ[ƒVƒ‡ƒ“
+	m_animTimer++;
+
+	if (m_animTimer >= 10)// 10ƒtƒŒ[ƒ€‚Éˆê‰ñ
+	{
+		m_animTimer = 0;
+
+		m_animFrame++;
+
+		if (m_animFrame >= 3)
+		{
+			m_animFrame = 0;
+		}
+	}
 
 	// ˆÚ“®
 	if (enemyType == DOG)						// ‰¼@1.5 ` -4.0‚ğs‚Á‚½‚è‚«‚½‚èB’n–Ê“™‚Ì“–‚½‚è”»’è‚àd—Í‚à‚È‚µB¶‰E‚É“®‚­‚¾‚¯B
@@ -165,7 +185,7 @@ void Enemy::Update()
 	}
 	else
 	{
-		SetColor(XMFLOAT4{ 1.0f, 0.5f, 0.5f, 1.0f });
+		SetColor(XMFLOAT4{ 1.0f, 1.0f, 1.0f, 1.0f });
 		SetContactTrigger(false);
 	}
 	
@@ -192,8 +212,16 @@ void EnemyDraw()
 //=====‚P‘Ì‚²‚Æ‚Ég—p‚µ‚Ä‚¢‚é‚©Šm”FŒã•`‰æ=====
 void Enemy::Draw()
 {
+	XMFLOAT2 enemyScale = GetScale();
+	float enemyDirection = GetDirection();
+
+	enemyScale.x *= enemyDirection;
+	enemyScale.y *= -1;
+
 	// “G•`‰æ
-	DrawSprite(GetPos(), GetScale(), GetColor());
+	g_pContext->PSSetShaderResources(0, 1, &g_Texture);//g_Texture‚ğg‚¤‚æ‚¤‚Éİ’è‚·‚é
+
+	DrawSpriteEx(GetPos(), enemyScale, GetColor(), m_animFrame, 3, 3);
 }
 
 //*****************************************************************************

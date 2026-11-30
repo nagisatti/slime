@@ -149,19 +149,23 @@ void	DrawSpriteScroll(XMFLOAT2 pos, XMFLOAT2 size, XMFLOAT4 col,
 	Vertex3D* v = (Vertex3D*)msr.pData;
 
 	// 指定の位置に指定のサイズ、色の四角形を描画する /////////テクスチャ追加
-	v[0].position = { pos.x - (size.x / 2), pos.y - (size.y / 2), 0.0f };
+	//v[0].position = { pos.x - (size.x / 2), pos.y - (size.y / 2), 0.0f };
+	v[0].position = { pos.x - size.x / 2, pos.y + size.y / 2, 0.0f };
 	v[0].color = col;
 	v[0].texCoord = { texcoord.x, texcoord.y };
 
-	v[1].position = { pos.x + (size.x / 2), pos.y - (size.y / 2), 0.0f };
+	//v[1].position = { pos.x + (size.x / 2), pos.y - (size.y / 2), 0.0f };
+	v[1].position = { pos.x + size.x / 2, pos.y + size.y / 2, 0.0f };
 	v[1].color = col;
 	v[1].texCoord = { 1.0f + texcoord.x, texcoord.y };
 
-	v[2].position = { pos.x - (size.x / 2), pos.y + (size.y / 2), 0.0f };
+	//v[2].position = { pos.x - (size.x / 2), pos.y + (size.y / 2), 0.0f };
+	v[2].position = { pos.x - size.x / 2, pos.y - size.y / 2, 0.0f };
 	v[2].color = col;
 	v[2].texCoord = { texcoord.x, 1.0f + texcoord.y };
 
-	v[3].position = { pos.x + (size.x / 2), pos.y + (size.y / 2), 0.0f };
+	// v[3].position = { pos.x + (size.x / 2), pos.y + (size.y / 2), 0.0f };
+	v[3].position = { pos.x + size.x / 2, pos.y - size.y / 2, 0.0f };
 	v[3].color = col;
 	v[3].texCoord = { 1.0f + texcoord.x, 1.0f + texcoord.y };
 
@@ -249,6 +253,63 @@ void	DrawSpriteExRotation(XMFLOAT2 pos, XMFLOAT2 size, XMFLOAT4 col, int bno, in
 }
 
 
+
+
+void DrawSpriteAq(XMFLOAT2 pos, XMFLOAT2 size,
+	XMFLOAT4 col, int bno, int wc, int hc)
+{
+
+	g_pDevice = Direct3D_GetDevice();
+	g_pContext = Direct3D_GetDeviceContext();
+
+	// 頂点バッファをロックする
+	D3D11_MAPPED_SUBRESOURCE msr;
+	g_pContext->Map(g_pVertexBuffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &msr);
+
+	// 頂点バッファへの仮想ポインタを取得
+	Vertex3D* v = (Vertex3D*)msr.pData;
+
+	//ブロックの縦横サイズを計算
+	float w = 1.0f / wc;
+	float h = 1.0f / hc;
+	//bnoの左上のテクスチャ座標を計算
+	float x = (bno % wc) * w;
+	float y = (bno / wc) * h;
+
+	// 指定の位置に指定のサイズ、色の四角形を描画する /////////テクスチャ追加
+	v[0].position = { pos.x - size.x / 2,pos.y + size.y / 2, 0.0f};	
+	v[0].color = col;
+	v[0].texCoord = { x, y };
+
+	v[1].position = { pos.x + size.x / 2,pos.y + size.y / 2, 0.0f };
+	v[1].color = col;
+	v[1].texCoord = { x + w, y };
+
+	v[2].position = { pos.x - size.x / 2,pos.y - size.y / 2, 0.0f };
+	v[2].color = col;
+	v[2].texCoord = { x, y + h };
+
+	v[3].position = { pos.x + size.x / 2,pos.y - size.y / 2, 0.0f };
+	v[3].color = col;
+	v[3].texCoord = { x + w, y + h };
+
+
+	// 頂点バッファのロックを解除
+	g_pContext->Unmap(g_pVertexBuffer, 0);
+
+	// 頂点バッファを描画パイプラインに設定
+	UINT stride = sizeof(Vertex3D);//頂点１つあたりのサイズを指定
+	UINT offset = 0;
+	g_pContext->IASetVertexBuffers(0, 1, &g_pVertexBuffer, &stride, &offset);
+
+	// プリミティブトポロジ設定　ポリゴンの描画ルール的なもの
+	g_pContext->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
+
+	// ポリゴン描画命令発行
+	g_pContext->Draw(4, 0);//表示に使用する頂点数を指定
+
+
+}
 
 
 void DrawSprite(XMFLOAT2 size, XMFLOAT4 col, int bno, int wc, int hc)

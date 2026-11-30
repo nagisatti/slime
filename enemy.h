@@ -78,6 +78,9 @@ private:
 
 	bool m_contactTrigger = false;// 接触したとき一回だけ、をする用
 
+	int m_animFrame = 0;// アニメーションフレーム
+	int m_animTimer = 0;// アニメーションタイマー
+
 public:
 	Enemy(XMFLOAT2 initialPos, float initialHp, ENEMY_TYPE type)
 		: Character(initialPos, initialHp), m_type(type) {
@@ -110,7 +113,7 @@ public:
 //*****************************************************************************
 //--------------------基本四天王--------------------
 
-void EnemyInitialize();
+void EnemyInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext);
 void EnemyFinalize();
 void EnemyUpdate();
 void EnemyDraw();
