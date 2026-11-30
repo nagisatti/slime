@@ -34,6 +34,9 @@ namespace
 	//optionalF’l‚ª‘¶İ‚·‚é‚©‚à‚µ‚ê‚È‚¢‚µA‚µ‚È‚¢‚©‚à‚µ‚ê‚È‚¢i‚Ê‚é‚Û‚©‚Ç‚¤‚©”»’f‚·‚éj
 	Item* g_item[ITEM_MAX]{};
 	static	ID3D11ShaderResourceView* g_Texture = NULL;
+
+	ID3D11Device* g_pDevice;
+	ID3D11DeviceContext* g_pContext;
 }
 
 //*****************************************************************************
@@ -49,18 +52,17 @@ static constexpr float COLLISION_MARGIN{ 0.01f };//‰¡‚Ì“–‚½‚è”»’è‚Ì‚¾‚¯A‚‚³‚
 //*****************************************************************************
 // ƒAƒCƒeƒ€‰Šú‰»
 //*****************************************************************************
-void ItemInitialize()
+void ItemInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 {
-	//g_pDevice = pDevice;
-	//g_pContext = pContext;
+	g_pDevice = pDevice;
+	g_pContext = pContext;
 
-	//// ƒeƒNƒXƒ`ƒƒ“Ç‚İ‚İ
-	//TexMetadata		metadata;
-	//ScratchImage	image;
-	//LoadFromWICFile(L"asset\\texture\\Title.png", WIC_FLAGS_NONE, &metadata, image);
-	//CreateShaderResourceView(pDevice, image.GetImages(), image.GetImageCount(), metadata, &g_Texture);
-	//assert(g_Texture);//“Ç‚İ‚İ¸”s‚Éƒ_ƒCƒAƒƒO‚ğ•\¦
-	// ƒAƒCƒeƒ€‹¤’ÊƒŠƒ\[ƒX‰Šú‰»
+	// ƒeƒNƒXƒ`ƒƒ“Ç‚İ‚İ
+	TexMetadata		metadata;
+	ScratchImage	image;
+	LoadFromWICFile(L"asset\\texture\\item.png", WIC_FLAGS_NONE, &metadata, image);
+	CreateShaderResourceView(pDevice, image.GetImages(), image.GetImageCount(), metadata, &g_Texture);
+	assert(g_Texture);//“Ç‚İ‚İ¸”s‚Éƒ_ƒCƒAƒƒO‚ğ•\¦
 }
 
 //*****************************************************************************
@@ -122,18 +124,13 @@ void Item::Update()
 		(itemPosition.y - (itemScale.y / 2) < (player->GetPos().y + (player->GetScale().y / 2))) &&
 		(itemPosition.y + (itemScale.y / 2) > (player->GetPos().y - (player->GetScale().y / 2))))
 	{
-		if (itemType == YUKI)
-		{
-			SetColor(XMFLOAT4{ 0.5f, 0.5f, 1.0f, 1.0f });// G‚ê‘±‚¯‚Ä‚¢‚éŒÀ‚èÀs
-		}
-		else
-		{
-			SetColor(XMFLOAT4{ 1.0f, 0.5f, 0.0f, 1.0f });// G‚ê‘±‚¯‚Ä‚¢‚éŒÀ‚èÀs
-		}
+		
+		SetColor(XMFLOAT4{ 1.0f, 0.5f, 0.0f, 1.0f });// G‚ê‘±‚¯‚Ä‚¢‚éŒÀ‚èÀs
+		
 
 		if (contactTrigger == false) // ÚG‚µ‚½‚Æ‚«‚P‰ñ
 		{
-			SetColor(XMFLOAT4{ 1.0f, 0.0f, 0.0f, 1.0f });
+			SetColor(XMFLOAT4{ 0.0f, 0.0f, 1.0f, 1.0f });
 
 			if ((player->GetWater() + 20.0f) < player->GetMaxWater())
 			{
@@ -155,14 +152,8 @@ void Item::Update()
 	}
 	else
 	{
-		if (itemType == YUKI)
-		{
-			SetColor(XMFLOAT4{ 0.7f, 0.7f, 1.0f, 1.0f });
-		}
-		else
-		{
-			SetColor(XMFLOAT4{ 1.0f, 1.0f, 0.0f, 1.0f });
-		}
+		SetColor(XMFLOAT4{ 1.0f, 1.0f, 1.0f, 1.0f });
+
 		SetContactTrigger(false);
 	}
 
@@ -189,8 +180,32 @@ void ItemDraw()
 //=====‚P‘Ì‚²‚Æ‚Ég—p‚µ‚Ä‚¢‚é‚©Šm”FŒã•`‰æ=====
 void Item::Draw()
 {
-	// “G•`‰æ
-	DrawSprite(GetPos(), GetScale(), GetColor());
+	XMFLOAT2 enemyScale = GetScale();
+	float enemyDirection = GetDirection();
+
+	enemyScale.x *= enemyDirection * 1.5f;
+	enemyScale.y *= -1.0 * 1.5f;
+
+	switch (GetType())
+	{
+	case RINGO:
+		m_animFrame = 1;
+		break;
+	case YUKI:
+		m_animFrame = 0.5;
+		break;
+	case KAGI:
+		m_animFrame = 0;
+		break;
+	case PAN:
+		m_animFrame = 2;
+		break;
+	}
+
+	// ƒAƒCƒeƒ€•`‰æ
+	g_pContext->PSSetShaderResources(0, 1, &g_Texture);//g_Texture‚ğg‚¤‚æ‚¤‚Éİ’è‚·‚é
+
+	DrawSpriteEx(GetPos(), enemyScale, GetColor(), m_animFrame, 4, 4);
 }
 
 //*****************************************************************************
