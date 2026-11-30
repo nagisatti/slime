@@ -183,6 +183,7 @@
     <ClInclude Include="Title.h" />
   </ItemGroup>
   <ItemGroup>
+    <None Include="asset\map\map.csv" />
     <None Include="DirectXTex.inl" />
     <None Include="shader_pixel_2d.cso" />
     <None Include="shader_vertex_2d.cso" />
