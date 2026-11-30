@@ -3,7 +3,7 @@
 *    プレイヤーの動きや状態を書いてる
 *
 *    作成者 大塚  変更日 2026/11/26
-*    更新者 三代川  変更日 2026/11/27
+*    更新者 三代川  変更日 2026/11/30
 *
 *
 //======================================================================================*/
@@ -72,6 +72,8 @@ static ID3D11ShaderResourceView* g_waterTexture = nullptr;
 
 static	ID3D11Device* g_pDevice = NULL;
 static	ID3D11DeviceContext* g_pContext = NULL;
+
+static float g_atAngle = 1.0f;
 
 //*****************************************************************************
 // プロトタイプ宣言
@@ -244,8 +246,14 @@ void PlayerDraw()
 	}
 
 	//プレイヤー
-	//DrawSprite(player.GetPos(), player.GetSize(), COLOR_PLAYER);
-	DrawSpriteEx(player.GetPos(), player.GetSize(), COLOR_PLAYER, player.GetTexFrame(), 3, 3);
+	float angle = GetInputX();
+	if (angle == 0.0f)
+	{
+		angle = g_atAngle;
+	}
+	XMFLOAT2 drawSize = {player.GetSize().x * angle, -player.GetSize().y};
+	DrawSpriteEx(player.GetPos(), drawSize, COLOR_PLAYER, player.GetTexFrame(), 3, 3);
+	g_atAngle = angle;
 
 	// 伸ばした体の描画
 	if (player.GetState() == Player::WATERMOVE)
@@ -427,7 +435,7 @@ static void PlayerMove(Player& player)
 
 	if (frame > 3)
 	{
-		frame = 4;
+		frame = 3;
 	}
 
 	player.SetTexFrame(frame);
