@@ -734,10 +734,39 @@ static void MoveAndCollide(Player& player)
 		velocity.x = 0.0f;
 	}
 
+	if (HitTestBody(pos, sizeForX, hitPos, hitSize))
+	{
+		if (velocity.x > 0.0f)
+		{
+			pos.x = hitPos.x - hitSize.x / 2 - size.x / 2;
+		}
+		else if (velocity.x < 0.0f)
+		{
+			pos.x = hitPos.x + hitSize.x / 2 + size.x / 2;
+		}
+
+		velocity.x = 0.0f;
+	}
+
 	pos.y += velocity.y * FRAME_TIME;
 
 	bool isLanded = false;
 	if (HitTestField(pos, size, hitPos, hitSize))
+	{
+		if (velocity.y < 0.0f)
+		{
+			pos.y = hitPos.y + hitSize.y / 2 + size.y / 2;
+			isLanded = true;
+		}
+		else if (velocity.y > 0.0f)
+		{
+			pos.y = hitPos.y - hitSize.y / 2 - size.y / 2;
+		}
+
+		velocity.y = 0.0f;
+	}
+
+	if (HitTestBody(pos, size, hitPos, hitSize))
 	{
 		if (velocity.y < 0.0f)
 		{
@@ -770,6 +799,7 @@ static void MoveAndCollide(Player& player)
 	{
 		player.SetState(Player::JUMP);
 	}
+
 
 }
 
