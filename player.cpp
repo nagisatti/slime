@@ -3,7 +3,7 @@
 *    プレイヤーの動きや状態を書いてる
 *
 *    作成者 大塚  変更日 2026/11/26
-*    更新者 三代川  変更日 2026/11/27
+*    更新者 三代川  変更日 2026/11/30
 *
 *
 //======================================================================================*/
@@ -70,6 +70,11 @@ namespace
 static ID3D11ShaderResourceView* g_playerTexture = nullptr;
 static ID3D11ShaderResourceView* g_waterTexture = nullptr;
 
+static	ID3D11Device* g_pDevice = NULL;
+static	ID3D11DeviceContext* g_pContext = NULL;
+
+static float g_atAngle = 1.0f;
+
 //*****************************************************************************
 // プロトタイプ宣言
 //*****************************************************************************
@@ -105,8 +110,11 @@ static void DrawWaterBar(float left, float centerY, float width, float height, c
 //*****************************************************************************
 // 初期化
 //*****************************************************************************
-void PlayerInitialize()
+void PlayerInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 {
+	g_pDevice = pDevice;
+	g_pContext = pContext;
+
 	//emplace：凄い便利になった「new」みたいな感じ
 	g_player.emplace(XMFLOAT2{ 0.0f, 2.0f }, 10.0f);
 	
@@ -115,7 +123,7 @@ void PlayerInitialize()
 
 	TexMetadata metadata;
 	ScratchImage image;
-	HRESULT hr = LoadFromWICFile(L"asset\\texture\\fade.bmp", WIC_FLAGS_NONE, &metadata, image);
+	HRESULT hr = LoadFromWICFile(L"asset\\texture\\yokonobi_01.png", WIC_FLAGS_NONE, &metadata, image);
 
 	if (SUCCEEDED(hr))
 	{
@@ -238,7 +246,14 @@ void PlayerDraw()
 	}
 
 	//プレイヤー
-	DrawSprite(player.GetPos(), player.GetSize(), COLOR_PLAYER);
+	float angle = GetInputX();
+	if (angle == 0.0f)
+	{
+		angle = g_atAngle;
+	}
+	XMFLOAT2 drawSize = {player.GetSize().x * angle, -player.GetSize().y};
+	DrawSpriteEx(player.GetPos(), drawSize, COLOR_PLAYER, player.GetTexFrame(), 3, 3);
+	g_atAngle = angle;
 
 	// 伸ばした体の描画
 	if (player.GetState() == Player::WATERMOVE)
@@ -356,6 +371,8 @@ static void PlayerIdle(Player& player)
 
 	player.SetVelocity(velocity);
 
+	player.SetTexFrame(0);
+
 	//ジャンプ・ダッシュに切り替わったら、ここで終わる
 	if (CheckJumpAndDash(player))
 	{
@@ -412,6 +429,17 @@ static void PlayerMove(Player& player)
 
 	//スティックが倒れた方向に進む
 	ApplyMoveInput(player);
+
+	int frame = player.GetTexFrame();
+	frame++;
+
+	if (frame > 3)
+	{
+		frame = 3;
+	}
+
+	player.SetTexFrame(frame);
+
 }
 
 //*****************************************************************************

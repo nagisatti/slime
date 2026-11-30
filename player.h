@@ -3,7 +3,7 @@
 *    プレイヤーの状態を表す型と、初期化・更新に使う関数を宣言する。
 * 
 *    作成者 大塚  変更日 2026/11/26
-*    更新者 三代川  変更日 2026/11/27
+*    更新者 三代川  変更日 2026/11/30
 *   
 *
 //======================================================================================*/
@@ -93,6 +93,7 @@ private:
 	XMFLOAT2 m_stretchStart{}; // 伸ばし始めた位置
 	XMFLOAT2 m_stretchTip{};   // 現在の先端の位置
 
+	int m_texFrame{ 0 };//テクスチャ用の変数
 
 
 	// 移動
@@ -120,6 +121,7 @@ public:
 	float GetLongerSpeed() const { return m_longerSpeed; }
 	XMFLOAT2 GetStretchStart() const { return m_stretchStart; }
 	XMFLOAT2 GetStretchTip() const { return m_stretchTip; }
+	int GetTexFrame() const { return m_texFrame; }
 
 	XMFLOAT2 GetSize() const {
       const float waterRate = m_maxWater > 0.0f
@@ -147,12 +149,13 @@ public:
 	void SetCurLength(float length){ m_currentLength = (std::clamp)(length, 0.0f, m_maxLength); }
 	void SetStretchStart(const XMFLOAT2& pos) { m_stretchStart = pos; }
 	void SetStretchTip(const XMFLOAT2& pos) { m_stretchTip = pos; }
+	void SetTexFrame(const int texFrame) { m_texFrame = texFrame; }
 };
 
 //*****************************************************************************
 // プロトタイプ宣言
 //*****************************************************************************
-void PlayerInitialize();
+void PlayerInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext);
 void PlayerFinalize();
 void PlayerUpdate();
 void PlayerDraw();
