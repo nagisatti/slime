@@ -11,6 +11,9 @@
 // インクルードファイル
 //*****************************************************************************
 #include <d3d11.h>
+#include <fstream>
+#include <sstream>
+#include <string>
 #include <DirectXMath.h>
 #include "direct3d.h"
 #include "map.h"
@@ -35,19 +38,7 @@ float v = 0.0f;
 int txt=0;
 TILE Tile[TILE_TOTAL];
 
-int MapChip[MAP_Y][MAP_X] = {
-	{0, 0, 0, 3, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-	{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-	{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-	{0, 0, 1, 1, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-	{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-	{0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-	{0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-	{1, 1, 1, 1, 1, 1, 1, 4, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-	{2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2},
-	{2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2},
-	{2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2}
-};
+int MapChip[MAP_Y][MAP_X] = {};
 
 
 
@@ -56,7 +47,6 @@ int MapChip[MAP_Y][MAP_X] = {
 //*****************************************************************************
 void MapInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 {
-
 	// テクスチャ読み込み
 	TexMetadata metadata;
 	ScratchImage image;
@@ -64,6 +54,15 @@ void MapInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 	CreateShaderResourceView(pDevice, image.GetImages(),
 		image.GetImageCount(), metadata, &g_Texture);
 	assert(g_Texture);
+
+
+	if (!LoadMapCSV("asset\\map\\map.csv"))
+	{
+		assert(false && "Failed to load map.csv");
+		return;
+	}
+
+	
 
 	for (int i = 0; i < TILE_TOTAL; i++)
 	{
@@ -82,34 +81,17 @@ void MapInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 	{
 		for (int x = 0; x < MAP_X; x++)
 		{
-				for (int i = 0; i < TILE_MAX; i++)
-				{
-					txt = MapChip[y][x];
-					switch (txt)
-					{
-					case 1:
-						Tile[MapChip[y][x]].txt = GRASS;
-						break;
-					case 2:
-						Tile[MapChip[y][x]].txt = DIRT;
-						break;
-					case 3:
-						Tile[MapChip[y][x]].txt = STONE;
-						break;
-					case 4:
-						Tile[MapChip[y][x]].txt = WATER;
-						break;
-					}
-					SetTile(
-						startPos.x+ x * TILE_SIZE,
-						startPos.y-y * TILE_SIZE,
-						TILE_SIZE,
-						TILE_SIZE,
-						txt-1);
-				}
+			txt = MapChip[y][x];
+
+			SetTile(
+				startPos.x + x * TILE_SIZE,
+				startPos.y - y * TILE_SIZE,
+				TILE_SIZE,
+				TILE_SIZE,
+				MapChip[y][x] - 1);
 
 
-			
+
 		}
 	}
 
@@ -181,4 +163,71 @@ void SetTile(float x, float y, float w, float h, int txt)
 TILE* GetTile(void)
 {
 	return Tile;
+}
+
+
+
+bool LoadMapCSV(const char* filename)
+{
+	std::ifstream file(filename);
+
+	if (!file.is_open())
+	{
+		MessageBoxA(
+			NULL,
+			"Cannot open map.csv! Check file path.",
+			"CSV ERROR",
+			MB_OK
+		);
+
+		return false;
+	}
+
+	std::string line;
+
+	for (int y = 0; y < MAP_Y; y++)
+	{
+		if (!std::getline(file, line))
+		{
+			return false;
+		}
+
+		std::stringstream ss(line);
+		std::string value;
+
+		for (int x = 0; x < MAP_X; x++)
+		{
+			if (!std::getline(ss, value, ','))
+			{
+				return false;
+			}
+
+			try
+			{
+				MapChip[y][x] = std::stoi(value);
+				if (MapChip[y][x] < 0 || MapChip[y][x] > 16)
+				{
+					return false;
+				}
+			}
+			catch (...)
+			{
+				return false;
+			}
+		}
+
+		// Reject additional columns
+		if (std::getline(ss, value, ','))
+		{
+			return false;
+		}
+	}
+
+	// Reject additional rows
+	if (std::getline(file, line))
+	{
+		return false;
+	}
+
+	return true;
 }
