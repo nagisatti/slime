@@ -5,6 +5,7 @@
 *    ポーズ中はゲームシーンの更新を停止し、ゲーム画面の上に目印を表示する。
 *
 *    変更者 菅原 変更日 2026/11/22
+* 　更新者 大塚朋希 変更日 2026/11/30
 //======================================================================================*/
 
 #include "direct3d.h"
@@ -14,6 +15,7 @@
 #include "Game.h"
 #include "Title.h"
 #include "Result.h"
+#include "GameOver.h"
 #include "fade.h"
 #include "shader.h"
 #include "sprite.h"
@@ -70,7 +72,7 @@ void	Manager_Update()
 
    if (g_Scene == SCENE_GAME &&
 		(IsControllerButtonDownTrigger(XINPUT_GAMEPAD_START) ||
-			Keyboard_IsKeyDownTrigger(KK_P)))
+			Keyboard_IsKeyDownTrigger(KK_M)))
 	{
 		paused = !paused;
 	}
@@ -88,6 +90,9 @@ void	Manager_Update()
 			break;
 		case SCENE_GAME:
 			Game_Update();
+			break;
+		case SCENE_GAMEOVER:
+			GameOver_Update();
 			break;
 		case SCENE_RESULT:
 			Result_Update();
@@ -111,6 +116,9 @@ void	Manager_Draw()
 			break;
 		case SCENE_GAME:
 			Game_Draw();
+			break;
+		case SCENE_GAMEOVER:
+			GameOver_Draw();
 			break;
 		case SCENE_RESULT:
 			Result_Draw();
@@ -142,6 +150,9 @@ void	SetScene(SCENE scene) //シーンを切り替える
 		case SCENE_GAME:
 			Game_Finalize();
 			break;
+		case SCENE_GAMEOVER:
+			GameOver_Finalize();
+			break;
 		case SCENE_RESULT:
 			Result_Finalize();
 			break;
@@ -161,6 +172,9 @@ void	SetScene(SCENE scene) //シーンを切り替える
 			break;
 		case SCENE_GAME:
 			Game_Initialize( Direct3D_GetDevice(), Direct3D_GetDeviceContext());
+			break;
+		case SCENE_GAMEOVER:
+			GameOver_Initialize(Direct3D_GetDevice(), Direct3D_GetDeviceContext());
 			break;
 		case SCENE_RESULT:
 			Result_Initialize(Direct3D_GetDevice(), Direct3D_GetDeviceContext());
