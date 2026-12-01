@@ -22,6 +22,7 @@
 #include "Manager.h"
 #include <cmath>
 #include <vector>
+#include "fade.h"
 
 //確認用
 #include "shader.h"
@@ -667,7 +668,18 @@ static void PlayerWaterMove(Player& player)
 static void PlayerDead(Player& player)
 {
 	//リザルトシーンへ遷移する
-	SetScene(SCENE_RESULT);
+	//SetScene(SCENE_RESULT);
+	
+	// フェード処理中は何もしない
+	if (GetFadeState() != FADE_NONE)
+	{
+		return;
+	}
+
+	// フェードアウト後にリザルト画面へ遷移する
+	XMFLOAT4 color{ 0.0f, 0.0f, 0.0f, 1.0f };
+
+	SetFade(40, color, FADE_OUT, SCENE_GAMEOVER);
 }
 
 //*****************************************************************************
