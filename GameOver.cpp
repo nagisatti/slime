@@ -60,9 +60,13 @@ void GameOver_Update()
 	//スタートボタンが押されたらシーンを切り替え
 	//フェード処理中はキーを受け付けない
 	//フェードアウトさせてシーンを切り替える
-	XMFLOAT4	color(0.0f, 0.0f, 0.0f, 1.0f);
-	SetFade(40.0f, color, FADE_OUT, SCENE_TITLE);
-	
+
+	if ((IsControllerButtonDownTrigger(XINPUT_GAMEPAD_BACK) ||
+		Keyboard_IsKeyDownTrigger(KK_SPACE)) && (GetFadeState() == FADE_NONE))
+	{
+		XMFLOAT4	color(0.0f, 0.0f, 0.0f, 1.0f);
+		SetFade(40.0f, color, FADE_OUT, SCENE_TITLE);
+	}
 
 }
 //*****************************************************************************
