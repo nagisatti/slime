@@ -14,6 +14,7 @@
 #include "map.h"
 #include "enemy.h"
 #include "item.h"
+#include "background.h"
 
 static LIGHTOBJECT GlobalLight;
 
@@ -26,7 +27,7 @@ void Game_Initialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 	PlayerInitialize(pDevice, pContext);
 	EnemyInitialize(pDevice, pContext);
 	ItemInitialize(pDevice, pContext);
-
+	BackGroundInitialize(pDevice, pContext);
 
 	GlobalLight.SetEnable(false);
 	CreateEnemy(XMFLOAT2{ 1.0f, 1.0f }, DOG);//お試しで追加
@@ -63,6 +64,7 @@ void Game_Finalize()
 	EnemyFinalize();
 	PlayerFinalize();
 	MapFinalize();
+	BackGroundFinalize();
 	//UnloadAudio(g_BgmID);//サウンドの開放
 	Camera2D_Finalize();
 }
@@ -99,6 +101,7 @@ void Game_Draw()
 	Camera2D_Draw();       //カメラ位置とズームから行列を作る
 	Camera2D_Apply();      //行列をシェーダーへ送る
 	Shader_Begin();        //シェーダーを有効にする
+	BackGroundDraw();
 	MapDraw();
 	PlayerDraw();          //プレイヤーを一番手前にする（敵に隠れないようにするのであれば）
 	EnemyDraw();

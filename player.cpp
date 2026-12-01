@@ -74,6 +74,8 @@ static ID3D11ShaderResourceView* g_playerTexture = nullptr;
 static ID3D11ShaderResourceView* g_waterTexture = nullptr;
 static ID3D11ShaderResourceView* g_waterFillTexture = nullptr;
 
+static ID3D11ShaderResourceView* g_detachedBodyTexture[2] = { nullptr };
+
 static	ID3D11Device* g_pDevice = NULL;
 static	ID3D11DeviceContext* g_pContext = NULL;
 
@@ -82,6 +84,7 @@ static float g_atAngle = 1.0f;
 //*****************************************************************************
 // プロトタイプ宣言
 //*****************************************************************************
+#pragma region Prototypes
 //--------------------状態ごとの関数--------------------
 static void PlayerIdle(Player& player);
 static void PlayerMove(Player& player);
@@ -112,6 +115,8 @@ static void DrawWaterGauge(const Player& player);
 static void DrawScreenRect(float x, float y, float width, float height, const XMFLOAT4& color);
 static void DrawScreenRectCrop(float x, float y, float width, float height, float texRight, const XMFLOAT4& color);
 static float LimitStretchLength(Player& player, float nextLength);
+
+#pragma endregion
 
 //*****************************************************************************
 // 初期化
@@ -154,6 +159,24 @@ void PlayerInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 		CreateShaderResourceView(Direct3D_GetDevice(), image.GetImages(), image.GetImageCount(), metadata, &g_waterFillTexture);
 	}
 
+	// 伸びた体のテクスチャ(左右)
+	metadata = {};
+	image.Release();
+	hr = LoadFromWICFile(L"asset\\texture\\suraimu_02.png", WIC_FLAGS_NONE, &metadata, image);
+	if (SUCCEEDED(hr))
+	{
+		CreateShaderResourceView(Direct3D_GetDevice(), image.GetImages(), image.GetImageCount(), metadata, &g_detachedBodyTexture[0]);
+	}
+
+	// 伸びた体のテクスチャ(上)
+	metadata = {};
+	image.Release();
+	hr = LoadFromWICFile(L"asset\\texture\\suraimu_03.png", WIC_FLAGS_NONE, &metadata, image);
+	if (SUCCEEDED(hr))
+	{
+		CreateShaderResourceView(Direct3D_GetDevice(), image.GetImages(), image.GetImageCount(), metadata, &g_detachedBodyTexture[1]);
+	}
+
 	detachedBody.clear();
 }
 
@@ -169,6 +192,8 @@ void PlayerFinalize()
 	SAFE_RELEASE(g_playerTexture);
     SAFE_RELEASE(g_waterTexture);
 	SAFE_RELEASE(g_waterFillTexture);
+	SAFE_RELEASE(g_detachedBodyTexture[0]);
+	SAFE_RELEASE(g_detachedBodyTexture[1]);
 }
 
 //*****************************************************************************
@@ -977,21 +1002,20 @@ static float LimitStretchLength(Player& player, float nextLength)
 	float sign = horizontal ? direction.x : direction.y;
 
 	// 各障害物までの距離で、伸ばせる長さを制限する
-	const auto limitByBox = [&](const XMFLOAT2& boxPos, const XMFLOAT2& boxSize)
+	auto limitByBox = [&](const XMFLOAT2& boxPos, const XMFLOAT2& boxSize)
 		{
-			const float boxAxis = horizontal ? boxPos.x : boxPos.y;
-			const float boxCross = horizontal ? boxPos.y : boxPos.x;
-			const float boxHalfAxis = (horizontal ? boxSize.x : boxSize.y) * 0.5f;
-			const float boxHalfCross = (horizontal ? boxSize.y : boxSize.x) * 0.5f;
+			float boxAxis = horizontal ? boxPos.x : boxPos.y;
+			float boxCross = horizontal ? boxPos.y : boxPos.x;
+			float boxHalfAxis = (horizontal ? boxSize.x : boxSize.y) * 0.5f;
+			float boxHalfCross = (horizontal ? boxSize.y : boxSize.x) * 0.5f;
 
 			// 体の幅から外れた障害物は対象外
-			if (std::abs(boxCross - startCross)
-				>= halfCross + boxHalfCross)
+			if (std::abs(boxCross - startCross)	>= halfCross + boxHalfCross)
 			{
 				return;
 			}
 
-			const float forwardDistance = (boxAxis - startAxis) * sign;
+			float forwardDistance = (boxAxis - startAxis) * sign;
 
 			// 始点より後ろにある障害物は対象外
 			if (forwardDistance + boxHalfAxis <= -halfAxis)
@@ -999,11 +1023,9 @@ static float LimitStretchLength(Player& player, float nextLength)
 				return;
 			}
 
-			const float gap =
-				forwardDistance - boxHalfAxis - halfAxis;
+			float gap =	forwardDistance - boxHalfAxis - halfAxis;
 
-			nextLength = (std::min)(
-				nextLength, (std::max)(0.0f, gap));
+			nextLength = (std::min)(nextLength, (std::max)(0.0f, gap));
 		};
 
 	for (const TestBlock& block : TEST_BLOCKS)
