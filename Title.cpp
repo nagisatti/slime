@@ -84,8 +84,8 @@ void Title_Draw()
 	Shader_SetMatrix(XMMatrixOrthographicOffCenterLH(
 		0.0f,
 		SCREEN_WIDTH,
-		SCREEN_HEIGHT,
 		0.0f,
+		SCREEN_HEIGHT,
 		0.0f,
 		1.0f));
 	//---------------------------------------------------

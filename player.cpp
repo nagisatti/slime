@@ -1,15 +1,15 @@
 /*======================================================================================//
-*  Eplayer.cpp
-*    ƒvƒŒƒCƒ„[‚Ì“®‚«‚âó‘Ô‚ğ‘‚¢‚Ä‚é
+*  ãƒ»player.cpp
+*    ãƒ—ãƒ¬ã‚¤ãƒ¤ãƒ¼ã®å‹•ãã‚„çŠ¶æ…‹ã‚’æ›¸ã„ã¦ã‚‹
 *
-*    ì¬Ò ‘å’Ë  •ÏX“ú 2026/11/16
-*    XVÒ O‘ãì  •ÏX“ú 2026/11/22
+*    ä½œæˆè€… å¤§å¡š  å¤‰æ›´æ—¥ 2026/11/26
+*    æ›´æ–°è€… ä¸‰ä»£å·  å¤‰æ›´æ—¥ 2026/11/30
 *
 *
 //======================================================================================*/
 
 //*****************************************************************************
-// ƒCƒ“ƒNƒ‹[ƒhƒtƒ@ƒCƒ‹
+// ã‚¤ãƒ³ã‚¯ãƒ«ãƒ¼ãƒ‰ãƒ•ã‚¡ã‚¤ãƒ«
 //*****************************************************************************
 #include "player.h"
 #include <optional>
@@ -17,100 +17,195 @@
 #include "controller.h"
 #include "keyboard.h"
 #include "collision.h"
+#include "camera2d.h"
+#include "enemy.h"
+#include "Manager.h"
+#include <cmath>
+#include <vector>
 
-//Šm”F—p
+//ç¢ºèªç”¨
 #include "shader.h"
 
 //*****************************************************************************
-// ’è”
+// å®šæ•°
 //*****************************************************************************
-static constexpr int BUTTON_B{ 1 };//ƒWƒƒƒ“ƒvƒ{ƒ^ƒ“
-static constexpr int BUTTON_Y{ 3 };//ƒ_ƒbƒVƒ…ƒ{ƒ^ƒ“
-static constexpr float COLLISION_MARGIN{ 0.01f };//‰¡‚Ì“–‚½‚è”»’è‚Ì‚¾‚¯A‚‚³‚ğ­‚µ¬‚³‚­‚·‚é—Ê
+static constexpr int BUTTON_A{ 0 };// åˆ‡ã‚Šé›¢ã—ãƒœã‚¿ãƒ³
+static constexpr int BUTTON_B{ 1 };//ã‚¸ãƒ£ãƒ³ãƒ—ãƒœã‚¿ãƒ³
+static constexpr int BUTTON_Y{ 3 };//ãƒ€ãƒƒã‚·ãƒ¥ãƒœã‚¿ãƒ³
+static constexpr float COLLISION_MARGIN{ 0.01f };//æ¨ªã®å½“ãŸã‚Šåˆ¤å®šã®æ™‚ã ã‘ã€é«˜ã•ã‚’å°‘ã—å°ã•ãã™ã‚‹é‡
 static constexpr XMFLOAT4 COLOR_PLAYER{ 1.0f, 1.0f, 1.0f, 1.0f };
 static constexpr XMFLOAT4 COLOR_BLOCK{ 0.5f, 0.5f, 0.5f, 1.0f };
+static constexpr float MIN_WATER_GAGE{ 20.0f }; // ç‰¹æ®Šç§»å‹•æ™‚ã«å¿…è¦ãªæœ€ä½é™ã®æ°´åˆ†é‡
+static constexpr float WATER_GAUGE_WIDTH{ 1000.0f };
+static constexpr float WATER_GAUGE_HEIGHT{ 78.0f };
+static constexpr float WATER_GAUGE_BOTTOM{ 42.0f };
+static constexpr float WATER_GAUGE_RADIUS{ 18.0f };
+static constexpr float WATER_GAUGE_INSET_X{ 12.0f };
+static constexpr float WATER_GAUGE_INSET_Y{ 30.0f };
+static constexpr XMFLOAT4 COLOR_WATER_GAUGE{ 0.62f, 0.88f, 0.92f, 1.0f };
+static constexpr float STICK_DEDZONE{ 0.2f };//ã‚¹ãƒ†ã‚£ãƒƒã‚¯å…¥åŠ›ã®æœ€å°ç¯„å›²ï¼ˆã“ã‚Œä»¥ä¸Šå°ã•ã„æ•°å€¤ã¯0.0fã¨ã¿ãªã™ï¼‰
+static constexpr float PLAYER_DEAD_LINE{ -5.0f };//ãƒ—ãƒ¬ã‚¤ãƒ¤ãƒ¼ãŒæ­»äº¡åˆ¤å®šã‚’ãã‚‰ã†Yåº§æ¨™
 
 struct TestBlock
 {
-	XMFLOAT2 pos;//’†SƒTƒCƒY
-	XMFLOAT2 size;//ƒTƒCƒY
+	XMFLOAT2 pos;//ä¸­å¿ƒã‚µã‚¤ã‚º
+	XMFLOAT2 size;//ã‚µã‚¤ã‚º
 };
 
 static constexpr TestBlock TEST_BLOCKS[] =
 {
-	{{0.0f, 0.25f}, {6.0f, 0.5f}},//°
-	{{2.5f, 1.0f}, {0.5f, 1.0f}},//•Ç
-	{{-1.8f, 1.8f}, {1.2f, 0.3f}},//•‚‚¢‚Ä‚¢‚é‘«ê
+	{{ 0.0f, 0.25f}, {20.0f, 0.5f}},  // åºŠ   :ä¸Šé¢ã®é«˜ã• y=0.5ã€‚æ¨ªã¯20å˜ä½ã§ç”»é¢ã‚’åŸ‹ã‚ã‚‹
+	{{ 2.5f, 1.0f }, { 0.5f, 1.0f}},  // å£   :åºŠã®ä¸Šã«ç«‹ã¤(y=0.5ï½1.5)
+	{{-1.8f, 1.8f }, { 1.2f, 0.3f}},  // è¶³å ´ :å®™ã«æµ®ã„ã¦ã‚‹æ¿
 };
 
 //*****************************************************************************
-// ƒOƒ[ƒoƒ‹•Ï”
+// ã‚°ãƒ­ãƒ¼ãƒãƒ«å¤‰æ•°
 //*****************************************************************************
 namespace 
 {
-	//optionalF’l‚ª‘¶İ‚·‚é‚©‚à‚µ‚ê‚È‚¢‚µA‚µ‚È‚¢‚©‚à‚µ‚ê‚È‚¢i‚Ê‚é‚Û‚©‚Ç‚¤‚©”»’f‚·‚éj
+	//optionalï¼šå€¤ãŒå­˜åœ¨ã™ã‚‹ã‹ã‚‚ã—ã‚Œãªã„ã—ã€ã—ãªã„ã‹ã‚‚ã—ã‚Œãªã„ï¼ˆã¬ã‚‹ã½ã‹ã©ã†ã‹åˆ¤æ–­ã™ã‚‹ï¼‰
 	std::optional<Player> g_player;
+	std::vector<DetachedBody> detachedBody;
 }
 
+//ãƒ—ãƒ¬ã‚¤ãƒ¤ãƒ¼å°‚ç”¨ã®ãƒ†ã‚¯ã‚¹ãƒãƒ£
+static ID3D11ShaderResourceView* g_playerTexture = nullptr;
+static ID3D11ShaderResourceView* g_waterTexture = nullptr;
+static ID3D11ShaderResourceView* g_waterFillTexture = nullptr;
+
+static	ID3D11Device* g_pDevice = NULL;
+static	ID3D11DeviceContext* g_pContext = NULL;
+
+static float g_atAngle = 1.0f;
+
 //*****************************************************************************
-// ƒvƒƒgƒ^ƒCƒvéŒ¾
+// ãƒ—ãƒ­ãƒˆã‚¿ã‚¤ãƒ—å®£è¨€
 //*****************************************************************************
-//--------------------ó‘Ô‚²‚Æ‚ÌŠÖ”--------------------
+//--------------------çŠ¶æ…‹ã”ã¨ã®é–¢æ•°--------------------
 static void PlayerIdle(Player& player);
 static void PlayerMove(Player& player);
 static void PlayerJump(Player& player);
 static void PlayerDash(Player& player);
-//--------------------ó‘Ô‚ğØ‚è‘Ö‚¦‚é--------------------
+static void PlayerWaterMove(Player& player);
+static void PlayerDead(Player& player);
+//--------------------çŠ¶æ…‹ã‚’åˆ‡ã‚Šæ›¿ãˆã‚‹--------------------
 static void StartJump(Player& player);
 static void StartDash(Player& player);
-//--------------------“ü—Í--------------------
+//--------------------å…¥åŠ›--------------------
 static float GetInputX();
 static bool IsJumpPressed();
 static bool IsDashPressed();
-//--------------------‚»‚Ì‘¼‚ÌŠÖ”--------------------
+//--------------------ãã®ä»–ã®é–¢æ•°--------------------
 static void ApplyMoveInput(Player& player);
 static bool CheckJumpAndDash(Player& player);
+static bool CheckPlayerDead(const Player& player);
 static void ApplyGravity(Player& player);
 static void MoveAndCollide(Player& player);
 static bool HitTestField(const XMFLOAT2& pos, const XMFLOAT2& size, XMFLOAT2& hitPos, XMFLOAT2& hitSize);
-
+static bool HitTestBody(const XMFLOAT2& pos, const XMFLOAT2& size, XMFLOAT2& hitPos, XMFLOAT2& hitSize);
+static bool HitEnemy(const XMFLOAT2& pos, const XMFLOAT2& size);
+static void ConsumeWater(Player& player, float stretchDistance);
+static void StartStretch(Player& player);
+static void UpdateStretchTip(Player& player, const XMFLOAT2& direction);
+static void DrawWaterGauge(const Player& player);
+static void DrawScreenRect(float x, float y, float width, float height, const XMFLOAT4& color);
+static void DrawScreenRectCrop(float x, float y, float width, float height, float texRight, const XMFLOAT4& color);
+static float LimitStretchLength(Player& player, float nextLength);
 
 //*****************************************************************************
-// ‰Šú‰»
+// åˆæœŸåŒ–
 //*****************************************************************************
-void PlayerInitialize()
+void PlayerInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 {
-	//emplaceF¦‚¢•Ö—˜‚É‚È‚Á‚½unewv‚İ‚½‚¢‚ÈŠ´‚¶
+	g_pDevice = pDevice;
+	g_pContext = pContext;
+
+	//emplaceï¼šå‡„ã„ä¾¿åˆ©ã«ãªã£ãŸã€Œnewã€ã¿ãŸã„ãªæ„Ÿã˜
 	g_player.emplace(XMFLOAT2{ 0.0f, 2.0f }, 10.0f);
 	
+	// æ°´åˆ†é‡ã®åˆæœŸåŒ–
+	g_player->SetWater(100.0f);
+
+	TexMetadata metadata;
+	ScratchImage image;
+	HRESULT hr = LoadFromWICFile(L"asset\\texture\\yokonobi_01.png", WIC_FLAGS_NONE, &metadata, image);
+
+	if (SUCCEEDED(hr))
+	{
+		hr = CreateShaderResourceView(Direct3D_GetDevice(), image.GetImages(), image.GetImageCount(), metadata, &g_playerTexture);
+	}
+
+	// æ°´åˆ†ã‚²ãƒ¼ã‚¸ã®å¤–æ ãƒ†ã‚¯ã‚¹ãƒãƒ£
+	metadata = {};
+	image.Release();
+	hr = LoadFromWICFile(L"asset\\texture\\Water.png", WIC_FLAGS_NONE, &metadata, image);
+	if (SUCCEEDED(hr))
+	{
+		CreateShaderResourceView(Direct3D_GetDevice(), image.GetImages(), image.GetImageCount(), metadata, &g_waterTexture);
+	}
+
+	// æ°´åˆ†ã‚²ãƒ¼ã‚¸ã®æ°´è‰²éƒ¨åˆ†ãƒ†ã‚¯ã‚¹ãƒãƒ£
+	metadata = {};
+	image.Release();
+	hr = LoadFromWICFile(L"asset\\texture\\Water1.png", WIC_FLAGS_NONE, &metadata, image);
+	if (SUCCEEDED(hr))
+	{
+		CreateShaderResourceView(Direct3D_GetDevice(), image.GetImages(), image.GetImageCount(), metadata, &g_waterFillTexture);
+	}
+
+	detachedBody.clear();
 }
 
 //*****************************************************************************
-// I—¹ˆ—
+// çµ‚äº†å‡¦ç†
 //*****************************************************************************
 void PlayerFinalize()
 {
-	//Player‚ğ”jŠü‚·‚é
+	//Playerã‚’ç ´æ£„ã™ã‚‹
 	g_player.reset();
+
+	//ãƒ†ã‚¯ã‚¹ãƒãƒ£ã®é–‹æ”¾
+	SAFE_RELEASE(g_playerTexture);
+    SAFE_RELEASE(g_waterTexture);
+	SAFE_RELEASE(g_waterFillTexture);
 }
 
 //*****************************************************************************
-// XV
+// æ›´æ–°
 //*****************************************************************************
 void PlayerUpdate()
 {
-	//player‚ªì‚ç‚ê‚Ä‚¢‚È‚¯‚ê‚Î‰½‚à‚µ‚È‚¢
+	//playerãŒä½œã‚‰ã‚Œã¦ã„ãªã‘ã‚Œã°ä½•ã‚‚ã—ãªã„
 	if (!g_player)
 	{
 		return;
 	}
 
-	//’†g‚ğæ‚èo‚·
+	//ä¸­èº«ã‚’å–ã‚Šå‡ºã™
 	Player& player = *g_player;
-	//ƒN[ƒ‹ƒ^ƒCƒ€‚ğ‚PƒtƒŒ[ƒ€•ªŒ¸‚ç‚·
+
+	for (DetachedBody& body : detachedBody)
+	{
+		body.remainingTime -= FRAME_TIME;
+	}
+
+	// ä¸€å®šæ™‚é–“çµŒéå¾Œã®èº«ä½“ã®å‰Šé™¤
+	detachedBody.erase(std::remove_if(
+			detachedBody.begin(),
+			detachedBody.end(),
+			[](const DetachedBody& body)
+			{
+				return body.remainingTime <= 0.0f;
+			}
+		),
+		detachedBody.end()
+	);
+
+	//ã‚¯ãƒ¼ãƒ«ã‚¿ã‚¤ãƒ ã‚’ï¼‘ãƒ•ãƒ¬ãƒ¼ãƒ åˆ†æ¸›ã‚‰ã™
 	player.SetDashCDTimer((std::max)(0.0f, player.GetDashCDTimer() - FRAME_TIME));
 
-	//ó‘Ô‚²‚Æ‚ÉŒÄ‚ÔŠÖ”‚ğØ‚è‘Ö‚¦‚é
+	//çŠ¶æ…‹ã”ã¨ã«å‘¼ã¶é–¢æ•°ã‚’åˆ‡ã‚Šæ›¿ãˆã‚‹
 	switch (player.GetState())
 	{
 	case Player::IDLE:
@@ -128,46 +223,177 @@ void PlayerUpdate()
 	case Player::DASH:
 		PlayerDash(player);
 		break;
+
+	case Player::WATERMOVE:
+		PlayerWaterMove(player);
+		break;
+
+	case Player::DEAD:
+		PlayerDead(player);
+		return;//æ­»äº¡ã—ãŸå ´åˆã€é‡åŠ›ã®å‡¦ç†ã‚’ã—ãŸããªã„ã®ã§returnï¼ˆbreakã«å¤‰æ›´ã—ã¦ã‚‚è‰¯ã„ï¼‰
 	}
 
-	//d—Í
+	if (player.GetState() != Player::WATERMOVE)
+	{
+		ApplyGravity(player);
+		MoveAndCollide(player);
+	}
+
+	//é‡åŠ›
 	ApplyGravity(player);
 
-	//ˆÚ“®‚Æ“–‚½‚è”»’è
+	//ç§»å‹•ã¨å½“ãŸã‚Šåˆ¤å®š
 	MoveAndCollide(player);
+
+	if (CheckPlayerDead(player))
+	{
+		player.SetState(Player::DEAD);
+	}
+
 }
 
 //*****************************************************************************
-// •`‰æ
+// æç”»
 //*****************************************************************************
 void PlayerDraw()
 {
-	if (!g_player)
-	{
-		return;
-	}
+	// ã‚¬ãƒ¼ãƒ‰å‡¦ç†
+	if (!g_player) return;
 
 	const Player& player = *g_player;
 
-	//‰¼‚Ì’n–ÊE•Ç
+	//ãƒ†ã‚¯ã‚¹ãƒãƒ£
+	Direct3D_GetDeviceContext()->PSSetShaderResources(0, 1, &g_playerTexture);
+	SetBlendState(BLENDSTATE_ALFA);
+
+	//ä»®ã®åœ°é¢ãƒ»å£
 	for (const TestBlock& block : TEST_BLOCKS)
 	{
 		DrawSprite(block.pos, block.size, COLOR_BLOCK);
 	}
 
-	//ƒvƒŒƒCƒ„[
-	DrawSprite(player.GetPos(), player.GetSize(), COLOR_PLAYER);
+	for (const DetachedBody& body : detachedBody)
+	{
+		DrawSprite(body.pos, body.size, COLOR_PLAYER);
+	}
+
+	//ãƒ—ãƒ¬ã‚¤ãƒ¤ãƒ¼
+	float angle = GetInputX();
+	if (angle == 0.0f)
+	{
+		angle = g_atAngle;
+	}
+	XMFLOAT2 drawSize = {player.GetSize().x * angle, -player.GetSize().y};
+	DrawSpriteEx(player.GetPos(), drawSize, COLOR_PLAYER, player.GetTexFrame(), 3, 3);
+	g_atAngle = angle;
+
+	// ä¼¸ã°ã—ãŸä½“ã®æç”»
+	if (player.GetState() == Player::WATERMOVE)
+	{
+		const XMFLOAT2 start = player.GetStretchStart();
+		const XMFLOAT2 tip = player.GetStretchTip();
+		const XMFLOAT2 size = player.GetSize();
+
+		const float minWater = player.GetMaxWater() * 0.05f;
+
+		if (player.GetWater() < minWater)
+		{
+			// ä¼¸é•·ã‚’æ­¢ã‚ã‚‹ã€‚WATERMOVEã‚’ç¶­æŒã—ã¦ä½“ã®è¡¨ç¤ºã‚’æ®‹ã™ã€‚
+			return;
+		}
+
+		const XMFLOAT2 center{
+			(start.x + tip.x) * 0.5f,
+			(start.y + tip.y) * 0.5f
+		};
+
+		const XMFLOAT2 stretchSize{
+			std::abs(tip.x - start.x) + size.x,
+			std::abs(tip.y - start.y) + size.y
+		};
+
+		DrawSprite(center, stretchSize, COLOR_PLAYER);
+	}
+
+	DrawWaterGauge(player);
 }
 
 //*****************************************************************************
-// ‘Ò‹@ó‘ÔFŒ¸‘¬‚µ‚Ä~‚Ü‚éB¶ƒXƒeƒBƒbƒN‚Ì“ü—Í‚ª‚ ‚Á‚½‚çMOVE‚Ö
+// æ°´åˆ†ã‚²ãƒ¼ã‚¸ã®æç”»
+//*****************************************************************************
+static void DrawWaterGauge(const Player& player)
+{
+	const float maxWater = player.GetMaxWater();
+	const float waterRate = maxWater > 0.0f
+		? (std::clamp)(player.GetWater() / maxWater, 0.0f, 1.0f)
+		: 0.0f;
+
+    const float screenWidth = static_cast<float>(Direct3D_GetBackBufferWidth());
+	const float screenHeight = static_cast<float>(Direct3D_GetBackBufferHeight());
+	const float gaugeX = screenWidth * 0.5f;
+	const float gaugeY = screenHeight - WATER_GAUGE_BOTTOM - WATER_GAUGE_HEIGHT * 0.5f;
+	const float innerWidth = WATER_GAUGE_WIDTH - WATER_GAUGE_INSET_X * 2.0f;
+  const float innerLeft = gaugeX - WATER_GAUGE_WIDTH * 0.5f + WATER_GAUGE_INSET_X;
+
+	if (waterRate > 0.0f)
+	{
+     const float waterWidth = innerWidth * waterRate;
+
+		if (g_waterFillTexture)
+		{
+			Direct3D_GetDeviceContext()->PSSetShaderResources(0, 1, &g_waterFillTexture);
+           DrawScreenRectCrop(innerLeft + waterWidth * 0.5f, gaugeY - 1.0f, waterWidth, WATER_GAUGE_HEIGHT,
+				waterRate,
+				XMFLOAT4{ 1.0f, 1.0f, 1.0f, 1.0f });
+		}
+	}
+
+	if (g_waterTexture)
+	{
+		Direct3D_GetDeviceContext()->PSSetShaderResources(0, 1, &g_waterTexture);
+		DrawScreenRect(gaugeX, gaugeY, WATER_GAUGE_WIDTH, WATER_GAUGE_HEIGHT,
+			XMFLOAT4{ 1.0f, 1.0f, 1.0f, 1.0f });
+	}
+
+	// ã‚²ãƒ¼ã‚¸æç”»ã§å¤‰æ›´ã—ãŸãƒ†ã‚¯ã‚¹ãƒãƒ£ã‚’æˆ»ã™ã€‚
+	Direct3D_GetDeviceContext()->PSSetShaderResources(0, 1, &g_playerTexture);
+}
+
+static void DrawScreenRect(float x, float y, float width, float height, const XMFLOAT4& color)
+{
+	const XMFLOAT2 worldPos = Camera2D_ScreenToWorld(XMFLOAT2{ x, y });
+	const XMFLOAT2 worldRight = Camera2D_ScreenToWorld(XMFLOAT2{ x + width, y });
+	const XMFLOAT2 worldBottom = Camera2D_ScreenToWorld(XMFLOAT2{ x, y + height });
+
+	DrawSprite(worldPos,
+		XMFLOAT2{ std::abs(worldRight.x - worldPos.x), std::abs(worldBottom.y - worldPos.y) },
+		color);
+}
+
+static void DrawScreenRectCrop(float x, float y, float width, float height, float texRight, const XMFLOAT4& color)
+{
+	const XMFLOAT2 worldPos = Camera2D_ScreenToWorld(XMFLOAT2{ x, y });
+	const XMFLOAT2 worldRight = Camera2D_ScreenToWorld(XMFLOAT2{ x + width, y });
+	const XMFLOAT2 worldBottom = Camera2D_ScreenToWorld(XMFLOAT2{ x, y + height });
+
+	DrawSpriteCrop(worldPos,
+		XMFLOAT2{ std::abs(worldRight.x - worldPos.x), std::abs(worldBottom.y - worldPos.y) },
+		color,
+		texRight);
+}
+
+//*****************************************************************************
+// å¾…æ©ŸçŠ¶æ…‹ï¼šæ¸›é€Ÿã—ã¦æ­¢ã¾ã‚‹ã€‚å·¦ã‚¹ãƒ†ã‚£ãƒƒã‚¯ã®å…¥åŠ›ãŒã‚ã£ãŸã‚‰MOVEã¸
 //*****************************************************************************
 static void PlayerIdle(Player& player)
 {
-	//¡‚Ì‘¬“x‚ğƒRƒs[
+	const float x = GamepadGetRightAxisX();
+	const float y = GamepadGetRightAxisY();
+
+	//ä»Šã®é€Ÿåº¦ã‚’ã‚³ãƒ”ãƒ¼
 	XMFLOAT2 velocity = player.GetVelocity();
 
-	//Œ¸‘¬‚µ‚Ä~‚Ü‚é
+	//æ¸›é€Ÿã—ã¦æ­¢ã¾ã‚‹
 	float decel = player.GetDecelerationX() * FRAME_TIME;
 	if (velocity.x > 0.0f)
 	{
@@ -180,77 +406,135 @@ static void PlayerIdle(Player& player)
 
 	player.SetVelocity(velocity);
 
-	//ƒWƒƒƒ“ƒvEƒ_ƒbƒVƒ…‚ÉØ‚è‘Ö‚í‚Á‚½‚çA‚±‚±‚ÅI‚í‚é
+	player.SetTexFrame(0);
+
+	XMFLOAT2 direction{ 0.0f, 0.0f };
+
+	// å‘ãã®æ±ºå®š
+	if (y < -0.2f && -y >= std::abs(x))
+	{
+		direction.y = 1.0f;
+	}
+	else if (std::abs(x) > 0.2f)
+	{
+		direction.x = x > 0.0f ? 1.0f : -1.0f;
+	}
+
+	// ç‰¹æ®Šç§»å‹•
+	if ((direction.x != 0.0f || direction.y != 0.0f) && player.GetWater() > MIN_WATER_GAGE)
+	{
+		player.SetStretchDirection(direction);
+		StartStretch(player);
+		player.SetState(Player::WATERMOVE);
+		return;
+	}
+
+	//ã‚¸ãƒ£ãƒ³ãƒ—ãƒ»ãƒ€ãƒƒã‚·ãƒ¥ã«åˆ‡ã‚Šæ›¿ã‚ã£ãŸã‚‰ã€ã“ã“ã§çµ‚ã‚ã‚‹
 	if (CheckJumpAndDash(player))
 	{
 		return;
 	}
 
-	//¶‰E‚ª‰Ÿ‚³‚ê‚½‚çˆÚ“®ó‘Ô‚Ö
+	//å·¦å³ãŒæŠ¼ã•ã‚ŒãŸã‚‰ç§»å‹•çŠ¶æ…‹ã¸
 	if (GetInputX() != 0.0f)
 	{
 		player.SetState(Player::MOVE);
 	}
+
 }
 
 //*****************************************************************************
-// ˆÚ“®ó‘ÔF¶ƒXƒeƒBƒbƒN‚ğ“|‚µ‚Ä‚¢‚é•ûŒü‚Éi‚ŞB—£‚µ‚½‚çIDLE‚Ö
+// ç§»å‹•çŠ¶æ…‹ï¼šå·¦ã‚¹ãƒ†ã‚£ãƒƒã‚¯ã‚’å€’ã—ã¦ã„ã‚‹æ–¹å‘ã«é€²ã‚€ã€‚é›¢ã—ãŸã‚‰IDLEã¸
 //*****************************************************************************
 static void PlayerMove(Player& player)
 {
-	//ƒWƒƒƒ“ƒvEƒ_ƒbƒVƒ…‚ÉØ‚è‘Ö‚í‚Á‚½‚çA‚±‚±‚ÅI‚í‚é
+	const float x = GamepadGetRightAxisX();
+	const float y = GamepadGetRightAxisY();
+
+	//ã‚¸ãƒ£ãƒ³ãƒ—ãƒ»ãƒ€ãƒƒã‚·ãƒ¥ã«åˆ‡ã‚Šæ›¿ã‚ã£ãŸã‚‰ã€ã“ã“ã§çµ‚ã‚ã‚‹
 	if (CheckJumpAndDash(player))
 	{
 		return;
 	}
 
+	XMFLOAT2 direction{ 0.0f, 0.0f };
 
-	//‰½‚à‚µ‚Ä‚¢‚È‚¯‚ê‚Î‘Ò‹@ó‘Ô‚Ö
+	// å‘ãã®æ±ºå®š
+	if (y < -0.2f && -y >= std::abs(x))
+	{
+		direction.y = 1.0f;
+	}
+	else if (std::abs(x) > 0.2f)
+	{
+		direction.x = x > 0.0f ? 1.0f : -1.0f;
+	}
+
+	// ç‰¹æ®Šç§»å‹•
+	if ((direction.x != 0.0f || direction.y != 0.0f) && player.GetWater() > MIN_WATER_GAGE)
+	{
+		player.SetStretchDirection(direction);
+		StartStretch(player);
+		player.SetState(Player::WATERMOVE);
+		return;
+	}
+
+	//ä½•ã‚‚ã—ã¦ã„ãªã‘ã‚Œã°å¾…æ©ŸçŠ¶æ…‹ã¸
 	if (GetInputX() == 0.0f)
 	{
 		player.SetState(Player::IDLE);
 		return;
 	}
 
-	//ƒXƒeƒBƒbƒN‚ª“|‚ê‚½•ûŒü‚Éi‚Ş
+	//ã‚¹ãƒ†ã‚£ãƒƒã‚¯ãŒå€’ã‚ŒãŸæ–¹å‘ã«é€²ã‚€
 	ApplyMoveInput(player);
+
+	int frame = player.GetTexFrame();
+	frame++;
+
+	if (frame > 3)
+	{
+		frame = 3;
+	}
+
+	player.SetTexFrame(frame);
+
 }
 
 //*****************************************************************************
-// ƒWƒƒƒ“ƒvó‘ÔF¶‰E‚É“®‚¯‚ÄAƒWƒƒƒ“ƒv‚à‚Å‚«‚éBd—Í‚Å—‚¿‚é
+// ã‚¸ãƒ£ãƒ³ãƒ—çŠ¶æ…‹ï¼šå·¦å³ã«å‹•ã‘ã¦ã€ã‚¸ãƒ£ãƒ³ãƒ—ã‚‚ã§ãã‚‹ã€‚é‡åŠ›ã§è½ã¡ã‚‹
 //*****************************************************************************
 static void PlayerJump(Player& player)
 {
-	//‹ó’†ƒ_ƒbƒVƒ…iƒN[ƒ‹ƒ^ƒCƒ€‚ªI‚í‚Á‚Ä‚¢‚½‚çj
+	//ç©ºä¸­ãƒ€ãƒƒã‚·ãƒ¥ï¼ˆã‚¯ãƒ¼ãƒ«ã‚¿ã‚¤ãƒ ãŒçµ‚ã‚ã£ã¦ã„ãŸã‚‰ï¼‰
 	if (IsDashPressed() && player.GetDashCDTimer() <= 0.0f)
 	{
 		StartDash(player);
 		return;
 	}
 
-	//‹ó’†‚Å‚à¶‰E‚É“®‚¯‚é
+	//ç©ºä¸­ã§ã‚‚å·¦å³ã«å‹•ã‘ã‚‹
 	ApplyMoveInput(player);
 }
 
 //*****************************************************************************
-// ƒ_ƒbƒVƒ…ó‘ÔFŒü‚¢‚Ä‚¢‚é•ûŒü‚É’ZŠÔ‘f‘‚­i‚Ş
+// ãƒ€ãƒƒã‚·ãƒ¥çŠ¶æ…‹ï¼šå‘ã„ã¦ã„ã‚‹æ–¹å‘ã«çŸ­æ™‚é–“ç´ æ—©ãé€²ã‚€
 //*****************************************************************************
 static void PlayerDash(Player& player)
 {
-	//Œü‚¢‚Ä‚¢‚é•ûŒü‚Éƒ_ƒbƒVƒ…‚·‚éiƒ_ƒbƒVƒ…’†‚Í—‚¿‚È‚¢j
+	//å‘ã„ã¦ã„ã‚‹æ–¹å‘ã«ãƒ€ãƒƒã‚·ãƒ¥ã™ã‚‹ï¼ˆãƒ€ãƒƒã‚·ãƒ¥ä¸­ã¯è½ã¡ãªã„ï¼‰
 	player.SetVelocity(XMFLOAT2{ PLAYER_DASH_SPEED * player.GetDirection(), 0.0f });
 
-	//Œo‰ßŠÔ‚ğ‚PƒtƒŒ[ƒ€•ª‘‚â‚·
+	//çµŒéæ™‚é–“ã‚’ï¼‘ãƒ•ãƒ¬ãƒ¼ãƒ åˆ†å¢—ã‚„ã™
 	player.SetDashTimer(player.GetDashTimer() + FRAME_TIME);
 
 	if (player.GetDashTimer() >= PLAYER_DASH_TIME)
 	{
-		//ƒ_ƒbƒVƒ…‚Ì¨‚¢‚ğ~‚ß‚é
+		//ãƒ€ãƒƒã‚·ãƒ¥ã®å‹¢ã„ã‚’æ­¢ã‚ã‚‹
 		player.SetVelocity(XMFLOAT2{ 0.0f, 0.0f });
 
 		player.SetDashCDTimer(PLAYER_DASH_CD);
 
-		//’n–Ê‚É‚¢‚ê‚ÎIDLEA‹ó’†‚È‚çJUMP
+		//åœ°é¢ã«ã„ã‚Œã°IDLEã€ç©ºä¸­ãªã‚‰JUMP
 		if (player.GetIsGround())
 		{
 			player.SetState(Player::IDLE);
@@ -263,12 +547,12 @@ static void PlayerDash(Player& player)
 }
 
 //*****************************************************************************
-// ƒWƒƒƒ“ƒvó‘Ô‚ÉØ‚è‘Ö‚¦‚éŠÖ”
+// ã‚¸ãƒ£ãƒ³ãƒ—çŠ¶æ…‹ã«åˆ‡ã‚Šæ›¿ãˆã‚‹é–¢æ•°
 //*****************************************************************************
 static void StartJump(Player& player)
 {
 	XMFLOAT2 velocity = player.GetVelocity();
-	//ãŒü‚«‚É‰‘¬“x‚ğ—^‚¦‚é
+	//ä¸Šå‘ãã«åˆé€Ÿåº¦ã‚’ä¸ãˆã‚‹
 	velocity.y = PLAYER_JUMP_SPEED;
 	player.SetVelocity(velocity);
 	player.SetIsGround(false);
@@ -276,26 +560,129 @@ static void StartJump(Player& player)
 }
 
 //*****************************************************************************
-// ƒ_ƒbƒVƒ…ó‘Ô‚ÉØ‚è‘Ö‚¦‚éŠÖ”
+// ç‰¹æ®Šç§»å‹•ã®é–¢æ•°
+//*****************************************************************************
+// ç‰¹å®šã®è·é›¢ä¼¸ã³ãŸã‚‰åˆ‡ã‚Œã‚‹ã‚ˆã†ã«ã—ã¦ã€ãã‚Œä»¥å¤–ã¯è‡ªå‹•ã§çŠ¶æ…‹ã‚’å¤‰æ›´ã™ã‚‹ã‹ã©ã†ã‹
+static void PlayerWaterMove(Player& player)
+{
+	// åˆ‡ã‚Šé›¢ã—
+	if (GamepadIsPressed(BUTTON_A))
+	{
+		XMFLOAT2 start = player.GetStretchStart();
+		XMFLOAT2 tip = player.GetStretchTip();
+		XMFLOAT2 size = player.GetSize();
+
+		XMFLOAT2 nextPos = tip;
+
+		if (player.GetCurLength() > 0.0f)
+		{
+			// åˆ‡ã£ãŸä½“ã‚’ä¿å­˜ã™ã‚‹
+			detachedBody.push_back({
+				{
+					(start.x + tip.x) * 0.5f,
+					(start.y + tip.y) * 0.5f
+				},
+				{
+					std::abs(tip.x - start.x) + size.x,
+					std::abs(tip.y - start.y) + size.y
+				},5.0f});
+
+			// ä»Šè¿½åŠ ã—ãŸä½“ã®ä¸Šã«æœ¬ä½“ã‚’ç½®ã
+			DetachedBody& body = detachedBody.back();
+
+			nextPos.y = body.pos.y + body.size.y * 0.5f	+ size.y * 0.5f;
+		}
+
+		player.SetPos(nextPos);
+		player.SetVelocity(XMFLOAT2{ 0.0f, 0.0f });
+		player.SetCurLength(0.0f);
+		player.SetIsGround(false);
+		player.SetState(Player::JUMP);
+		return;
+	}
+
+	// ã‚¬ãƒ¼ãƒ‰å‡¦ç†
+	if (player.GetWater() < MIN_WATER_GAGE)
+	{
+		g_player->SetState(Player::IDLE);
+		return;
+	}
+
+	float x = GamepadGetRightAxisX();
+	float y = GamepadGetRightAxisY();
+
+	// é›¢ã—ã¦ã„ã‚‹é–“ã¯ä¼¸ã°ã•ãªã„
+	if (x * x + y * y <= 0.2f * 0.2f)
+	{
+		return;
+	}
+
+	XMFLOAT2 direction = player.GetStretchDirection();
+	float oldLength = player.GetCurLength();
+
+	float nextLength = oldLength + player.GetLongerSpeed() * FRAME_TIME;
+
+	// å£ãƒ»åºŠãƒ»åˆ‡ã‚Šé›¢ã—ãŸä½“ã¾ã§ã®è·é›¢ã§åˆ¶é™ã™ã‚‹
+	nextLength = LimitStretchLength(player, nextLength);
+
+	player.SetCurLength(nextLength);
+
+	// ç¢ºå®šã—ãŸé•·ã•ã‚’ä½¿ã£ã¦å…ˆç«¯ã‚’æ›´æ–°
+	UpdateStretchTip(player, direction);
+
+	float stretchDistance =	(std::max)(0.0f, player.GetCurLength() - oldLength);
+
+	ConsumeWater(player, stretchDistance);
+
+}
+
+//*****************************************************************************
+// æ­»äº¡çŠ¶æ…‹ï¼šãƒªã‚¶ãƒ«ãƒˆã¸
+//*****************************************************************************
+static void PlayerDead(Player& player)
+{
+	//ãƒªã‚¶ãƒ«ãƒˆã‚·ãƒ¼ãƒ³ã¸é·ç§»ã™ã‚‹
+	SetScene(SCENE_RESULT);
+}
+
+//*****************************************************************************
+// æ°´åˆ†æ¶ˆè²»ç”¨é–¢æ•°
+//*****************************************************************************
+static void ConsumeWater(Player& player, float stretchDistance)
+{
+	// ã‚¬ãƒ¼ãƒ‰å‡¦ç†
+	if (stretchDistance <= 0.0f) return;
+
+	player.SetWater(player.GetWater() - stretchDistance * player.GetDecayWater());
+
+	return;
+}
+
+//*****************************************************************************
+// ãƒ€ãƒƒã‚·ãƒ¥çŠ¶æ…‹ã«åˆ‡ã‚Šæ›¿ãˆã‚‹é–¢æ•°
 //*****************************************************************************
 static void StartDash(Player& player)
 {
-	//Œo‰ßŠÔ‚ğ‚O‚É–ß‚·
+	//çµŒéæ™‚é–“ã‚’ï¼ã«æˆ»ã™
 	player.SetDashTimer(0.0f);
 	player.SetState(Player::DASH);
 }
 
 //*****************************************************************************
-// ¶ƒXƒeƒBƒbƒN‚Ì¶‰E“ü—Í
-// FƒQ[ƒ€ƒpƒbƒh—Dæ
-// FG‚Á‚Ä‚¢‚È‚¯‚ê‚ÎƒL[ƒ{[ƒh‚ğŒ©‚é
+// å·¦ã‚¹ãƒ†ã‚£ãƒƒã‚¯ã®å·¦å³å…¥åŠ›
+// ï¼šã‚²ãƒ¼ãƒ ãƒ‘ãƒƒãƒ‰å„ªå…ˆ
+// ï¼šè§¦ã£ã¦ã„ãªã‘ã‚Œã°ã‚­ãƒ¼ãƒœãƒ¼ãƒ‰ã‚’è¦‹ã‚‹
 //*****************************************************************************
 static float GetInputX()
 {
 	float x = GamepadGetLeftAxisX();
-	if (x != 0.0f)
+	if (x < -STICK_DEDZONE)
 	{
-		return x;
+		return -1.0f;
+	}
+	if (x > STICK_DEDZONE)
+	{
+		return 1.0f;
 	}
 
 	if (Keyboard_IsKeyDown(KK_A))
@@ -311,9 +698,9 @@ static float GetInputX()
 }
 
 //*****************************************************************************
-// ƒWƒƒƒ“ƒv‚Ì“ü—Í
-// FƒQ[ƒ€ƒpƒbƒh—Dæ
-// FG‚Á‚Ä‚¢‚È‚¯‚ê‚ÎƒL[ƒ{[ƒh‚ğŒ©‚é
+// ã‚¸ãƒ£ãƒ³ãƒ—ã®å…¥åŠ›
+// ï¼šã‚²ãƒ¼ãƒ ãƒ‘ãƒƒãƒ‰å„ªå…ˆ
+// ï¼šè§¦ã£ã¦ã„ãªã‘ã‚Œã°ã‚­ãƒ¼ãƒœãƒ¼ãƒ‰ã‚’è¦‹ã‚‹
 //*****************************************************************************
 static bool IsJumpPressed()
 {
@@ -331,9 +718,9 @@ static bool IsJumpPressed()
 }
 
 //*****************************************************************************
-// ƒ_ƒbƒVƒ…‚Ì“ü—Í
-// FƒQ[ƒ€ƒpƒbƒh—Dæ
-// FG‚Á‚Ä‚¢‚È‚¯‚ê‚ÎƒL[ƒ{[ƒh‚ğŒ©‚é
+// ãƒ€ãƒƒã‚·ãƒ¥ã®å…¥åŠ›
+// ï¼šã‚²ãƒ¼ãƒ ãƒ‘ãƒƒãƒ‰å„ªå…ˆ
+// ï¼šè§¦ã£ã¦ã„ãªã‘ã‚Œã°ã‚­ãƒ¼ãƒœãƒ¼ãƒ‰ã‚’è¦‹ã‚‹
 //*****************************************************************************
 static bool IsDashPressed()
 {
@@ -351,7 +738,7 @@ static bool IsDashPressed()
 }
 
 //*****************************************************************************
-// ƒXƒeƒBƒbƒN‚Ì•ûŒü‚Éi‚Ş
+// ã‚¹ãƒ†ã‚£ãƒƒã‚¯ã®æ–¹å‘ã«é€²ã‚€
 //*****************************************************************************
 static void ApplyMoveInput(Player& player)
 {
@@ -372,21 +759,21 @@ static void ApplyMoveInput(Player& player)
 }
 
 //*****************************************************************************
-// ƒWƒƒƒ“ƒvEƒ_ƒbƒVƒ…‚Ì‚Ú‚½‚ñ‚ğƒ`ƒFƒbƒN
-// Fó‘Ô‚ªØ‚è‘Ö‚í‚Á‚½‚çture‚ğ•Ô‚·
+// ã‚¸ãƒ£ãƒ³ãƒ—ãƒ»ãƒ€ãƒƒã‚·ãƒ¥ã®ã¼ãŸã‚“ã‚’ãƒã‚§ãƒƒã‚¯
+// ï¼šçŠ¶æ…‹ãŒåˆ‡ã‚Šæ›¿ã‚ã£ãŸã‚‰tureã‚’è¿”ã™
 //*****************************************************************************
 static bool CheckJumpAndDash(Player& player)
 {
-	//ƒWƒƒƒ“ƒv
-	//’n–Ê‚É‚¢‚é‚¾‚¯
+	//ã‚¸ãƒ£ãƒ³ãƒ—
+	//åœ°é¢ã«ã„ã‚‹æ™‚ã ã‘
 	if (IsJumpPressed() && player.GetIsGround())
 	{
 		StartJump(player);
 		return true;
 	}
 
-	//ƒ_ƒbƒVƒ…
-	//ƒN[ƒ‹ƒ^ƒCƒ€‚ªI‚í‚Á‚Ä‚¢‚½‚ç
+	//ãƒ€ãƒƒã‚·ãƒ¥
+	//ã‚¯ãƒ¼ãƒ«ã‚¿ã‚¤ãƒ ãŒçµ‚ã‚ã£ã¦ã„ãŸã‚‰
 	if (IsDashPressed() && player.GetDashCDTimer() <= 0.0f)
 	{
 		StartDash(player);
@@ -397,11 +784,38 @@ static bool CheckJumpAndDash(Player& player)
 }
 
 //*****************************************************************************
-// d—Í‰ÁZ
+// æ­»äº¡åˆ¤å®š
+// ï¼šãƒ—ãƒ¬ã‚¤ãƒ¤ãƒ¼ãŒæ­»äº¡ã—ã¦ã„ãŸã‚‰trueã‚’è¿”ã™
+//*****************************************************************************
+static bool CheckPlayerDead(const Player& player)
+{
+	//ã™ã§ã«æ­»äº¡ã—ã¦ã„ãŸå ´åˆ
+	if (player.GetState() == Player::DEAD)
+	{
+		//åˆ¤å®šã—ãªã„
+		return false;
+	}
+
+	//ãƒ•ã‚£ãƒ¼ãƒ«ãƒ‰ã‹ã‚‰è½ä¸‹
+	if (player.GetPos().y < PLAYER_DEAD_LINE)
+	{
+		return true;
+	}
+
+	if (player.GetPos().y < -5.0f)
+	{
+		//player.SetPos(XMFLOAT2{0.0f, 0.0f});
+	}
+
+	//ã©ã®æ¡ä»¶ã«ã‚‚å½“ã¦ã¯ã¾ã‚‰ãªã„
+	return false;
+}
+//*****************************************************************************
+// é‡åŠ›åŠ ç®—
 //*****************************************************************************
 static void ApplyGravity(Player& player)
 {
-	//ƒ_ƒbƒVƒ…’†‚Í—‚¿‚È‚¢
+	//ãƒ€ãƒƒã‚·ãƒ¥ä¸­ã¯è½ã¡ãªã„
 	if (player.GetState() == Player::DASH)
 	{
 		return;
@@ -413,7 +827,7 @@ static void ApplyGravity(Player& player)
 }
 
 //*****************************************************************************
-// ˆÚ“®‚Æ“–‚½‚è”»’è
+// ç§»å‹•ã¨å½“ãŸã‚Šåˆ¤å®š
 //*****************************************************************************
 static void MoveAndCollide(Player& player)
 {
@@ -440,10 +854,39 @@ static void MoveAndCollide(Player& player)
 		velocity.x = 0.0f;
 	}
 
+	if (HitTestBody(pos, sizeForX, hitPos, hitSize))
+	{
+		if (velocity.x > 0.0f)
+		{
+			pos.x = hitPos.x - hitSize.x / 2 - size.x / 2;
+		}
+		else if (velocity.x < 0.0f)
+		{
+			pos.x = hitPos.x + hitSize.x / 2 + size.x / 2;
+		}
+
+		velocity.x = 0.0f;
+	}
+
 	pos.y += velocity.y * FRAME_TIME;
 
 	bool isLanded = false;
 	if (HitTestField(pos, size, hitPos, hitSize))
+	{
+		if (velocity.y < 0.0f)
+		{
+			pos.y = hitPos.y + hitSize.y / 2 + size.y / 2;
+			isLanded = true;
+		}
+		else if (velocity.y > 0.0f)
+		{
+			pos.y = hitPos.y - hitSize.y / 2 - size.y / 2;
+		}
+
+		velocity.y = 0.0f;
+	}
+
+	if (HitTestBody(pos, size, hitPos, hitSize))
 	{
 		if (velocity.y < 0.0f)
 		{
@@ -477,10 +920,11 @@ static void MoveAndCollide(Player& player)
 		player.SetState(Player::JUMP);
 	}
 
+
 }
 
 //*****************************************************************************
-// ’n–Ê‚Æ“–‚½‚Á‚Ä‚¢‚é‚©’²‚×‚é
+// åœ°é¢ã¨å½“ãŸã£ã¦ã„ã‚‹ã‹èª¿ã¹ã‚‹
 //*****************************************************************************
 static bool HitTestField(const XMFLOAT2& pos, const XMFLOAT2& size, XMFLOAT2& hitPos, XMFLOAT2& hitSize)
 {
@@ -494,4 +938,157 @@ static bool HitTestField(const XMFLOAT2& pos, const XMFLOAT2& size, XMFLOAT2& hi
 		}
 	}
 	return false;
+}
+
+//*****************************************************************************
+// ä¼¸ã³ãŸèº«ä½“ã¨ã®å½“ãŸã‚Šåˆ¤å®š
+//*****************************************************************************
+static bool HitTestBody(const XMFLOAT2& pos, const XMFLOAT2& size, XMFLOAT2& hitPos, XMFLOAT2& hitSize)
+{
+	for (const DetachedBody& body : detachedBody)
+	{
+		if (CheckBoxCollider(pos, body.pos, size, body.size))
+		{
+			hitPos = body.pos;
+			hitSize = body.size;
+			return true;
+		}
+	}
+
+	return false;
+}
+
+//*****************************************************************************
+// ä¼¸ã³ã¦ã„ã‚‹æœ€ä¸­ã®åˆ¤å®š
+//*****************************************************************************
+static float LimitStretchLength(Player& player, float nextLength)
+{
+	XMFLOAT2 start = player.GetStretchStart();
+	XMFLOAT2 direction = player.GetStretchDirection();
+	XMFLOAT2 size = player.GetSize();
+
+	bool horizontal = direction.x != 0.0f;
+
+	// é€²è¡Œæ–¹å‘ã‚’ä¸»è»¸ã€ãã‚Œã¨ç›´è§’ã®æ–¹å‘ã‚’æ¨ªæ–­è»¸ã¨ã—ã¦æ‰±ã†
+	float startAxis = horizontal ? start.x : start.y;
+	float startCross = horizontal ? start.y : start.x;
+	float halfAxis = (horizontal ? size.x : size.y) * 0.5f;
+	float halfCross = (horizontal ? size.y : size.x) * 0.5f;
+	float sign = horizontal ? direction.x : direction.y;
+
+	// å„éšœå®³ç‰©ã¾ã§ã®è·é›¢ã§ã€ä¼¸ã°ã›ã‚‹é•·ã•ã‚’åˆ¶é™ã™ã‚‹
+	const auto limitByBox = [&](const XMFLOAT2& boxPos, const XMFLOAT2& boxSize)
+		{
+			const float boxAxis = horizontal ? boxPos.x : boxPos.y;
+			const float boxCross = horizontal ? boxPos.y : boxPos.x;
+			const float boxHalfAxis = (horizontal ? boxSize.x : boxSize.y) * 0.5f;
+			const float boxHalfCross = (horizontal ? boxSize.y : boxSize.x) * 0.5f;
+
+			// ä½“ã®å¹…ã‹ã‚‰å¤–ã‚ŒãŸéšœå®³ç‰©ã¯å¯¾è±¡å¤–
+			if (std::abs(boxCross - startCross)
+				>= halfCross + boxHalfCross)
+			{
+				return;
+			}
+
+			const float forwardDistance = (boxAxis - startAxis) * sign;
+
+			// å§‹ç‚¹ã‚ˆã‚Šå¾Œã‚ã«ã‚ã‚‹éšœå®³ç‰©ã¯å¯¾è±¡å¤–
+			if (forwardDistance + boxHalfAxis <= -halfAxis)
+			{
+				return;
+			}
+
+			const float gap =
+				forwardDistance - boxHalfAxis - halfAxis;
+
+			nextLength = (std::min)(
+				nextLength, (std::max)(0.0f, gap));
+		};
+
+	for (const TestBlock& block : TEST_BLOCKS)
+	{
+		limitByBox(block.pos, block.size);
+	}
+
+	for (const DetachedBody& body : detachedBody)
+	{
+		limitByBox(body.pos, body.size);
+	}
+
+	return nextLength;
+}
+
+//*****************************************************************************
+// æ•µã¨å½“ãŸã£ã¦ã„ã‚‹ã‹èª¿ã¹ã‚‹
+//*****************************************************************************
+static bool HitEnemy(const XMFLOAT2& pos, const XMFLOAT2& size)
+{
+	//ã‚¨ãƒãƒŸãƒ¼é…åˆ—ã®å…ˆé ­ã‚¢ãƒ‰ãƒ¬ã‚¹ã‚’å—ã‘å–ã‚‹
+	Enemy* const* pEnemy = GetEnemy();
+
+	//é…åˆ—ã®å…¨è¦ç´ ã‚’é †ç•ªã«èª¿ã¹ã‚‹
+	for (int i = 0; i < ENEMY_MAX; i++)
+	{
+		//ä½¿ã‚ã‚Œã¦ã„ãªã„ï¼ˆnullptrï¼‰å ´æ‰€ã¯é£›ã°ã™
+		if (pEnemy[i] == nullptr)
+		{
+			continue;
+		}
+
+		//å½“ãŸã‚Šåˆ¤å®šãƒã‚§ãƒƒã‚¯
+		if (CheckBoxCollider(pos, pEnemy[i]->GetPos(), size, pEnemy[i]->GetScale()))
+		{
+			//å½“ãŸã£ãŸ
+			return true;
+		}
+	}
+
+	//å½“ãŸã£ã¦ã„ãªã„
+	return false;
+}
+
+//*****************************************************************************
+// ãƒ—ãƒ¬ã‚¤ãƒ¤ãƒ¼ã®åº§æ¨™ã‚’å–å¾—
+//*****************************************************************************
+const XMFLOAT2& PlayerGetPos()
+{
+	return g_player->GetPos();
+}
+
+//*****************************************************************************
+// ç‰¹æ®Šç§»å‹•é–‹å§‹ç”¨ã®é–¢æ•°
+//*****************************************************************************
+static void StartStretch(Player& player)
+{
+	player.SetStretchStart(player.GetPos());
+	player.SetStretchTip(player.GetStretchStart());
+	player.SetCurLength(0.0f);
+	player.SetVelocity(XMFLOAT2{ 0.0f, 0.0f });
+}
+
+//*****************************************************************************
+// å…ˆç«¯ã®åº§æ¨™è¨ˆç®—ç”¨é–¢æ•°
+//*****************************************************************************
+static void UpdateStretchTip(Player& player, const XMFLOAT2& direction)
+{
+	const XMFLOAT2 start = player.GetStretchStart();
+	const float length = player.GetCurLength();
+
+	player.SetStretchTip(XMFLOAT2{ start.x + direction.x * length,start.y + direction.y * length });
+}
+
+//*****************************************************************************
+// ãƒ—ãƒ¬ã‚¤ãƒ¤ãƒ¼æƒ…å ±ã®å–å¾—
+//*****************************************************************************
+Player* GetPlayer()
+{
+	//g_playerã«PlayerãŒå…¥ã£ã¦ã„ã‚‹ã‹ç¢ºèªã™ã‚‹
+	if (g_player.has_value())
+	{
+		//*g_playerã§ä¸­èº«ã®Playerã‚’å–ã‚Šå‡ºã—ã¦ã€&ã§ãã®ã‚¢ãƒ‰ãƒ¬ã‚¹ï¼ˆPlayer*ï¼‰ã«ã™ã‚‹
+		return &(*g_player);
+	}
+	//ã¾ã emplaceã•ã‚Œã¦ã„ãªã„ï¼ˆç©ºã£ã½ï¼‰ãªã‚‰nullptrã‚’è¿”ã™
+	return nullptr;
 }

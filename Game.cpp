@@ -1,39 +1,44 @@
-
-//Game.cpp
-
-#include	"Manager.h"
-#include	"direct3d.h"
-#include	"shader.h"
-#include	"sprite.h"
-#include	"Game.h"
-#include	"keyboard.h"
-#include	"Audio.h"
-#include	"camera.h"
-#include    "controller.h"
-
-#include "field.h"
+// Game.cpp
+#include "Manager.h"
+#include "direct3d.h"
+#include "shader.h"
+#include "sprite.h"
+#include "Game.h"
+#include "keyboard.h"
+#include "Audio.h"
+#include "camera2d.h"      // camera.h 2D用
+#include "controller.h"
 #include <Xinput.h>
 #include "fade.h"
-
 #include "player.h"
+#include "map.h"
+#include "enemy.h"
+#include "item.h"
 
-static	int		g_BgmID = NULL;	//�T�E���h�Ǘ�ID
 static LIGHTOBJECT GlobalLight;
+
 
 void Game_Initialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 {
 
-	Camera_Initialize();
-	Field_Initialize(pDevice, pContext);//3D�e�X�g������
-	PlayerInitialize();
+
+	Camera2D_Initialize();   //2Dカメラの初期化
+	PlayerInitialize(pDevice, pContext);
+	EnemyInitialize(pDevice, pContext);
+	ItemInitialize(pDevice, pContext);
 
 
-	//g_BgmID = LoadAudio("asset\\Audio\\bgm.wav");	//�T�E���h���[�h
-	//PlayAudio(g_BgmID, true);	//�Đ��J�n�i���[�v����j
-	//PlayAudio(g_BgmID);			//�Đ��J�n�i���[�v�Ȃ��j
-	//PlayAudio(g_BgmID, false);	//�Đ��J�n�i���[�v�Ȃ��j
+	GlobalLight.SetEnable(false);
+	CreateEnemy(XMFLOAT2{ 1.0f, 1.0f }, DOG);//お試しで追加
+	CreateItem(XMFLOAT2{ 5.0f, 2.5f }, RINGO);
+	CreateItem(XMFLOAT2{ 7.0f, 2.5f }, PAN);
 
-	GlobalLight.SetEnable(true);	//���C�gON
+	//g_BgmID = LoadAudio("asset\\Audio\\bgm.wav");	//サウンドロード
+	//PlayAudio(g_BgmID, true);	//再生開始（ループあり）
+	//PlayAudio(g_BgmID);			//再生開始（ループなし）
+	//PlayAudio(g_BgmID, false);	//再生開始（ループなし）
+
+	GlobalLight.SetEnable(true);	//ライトON
 
 	XMVECTOR dir = XMVectorSet(0.5f, -1.0f, 0.5f, 0.0f);//���̕���
 	dir = XMVector3Normalize(XMVector3Normalize(dir));
@@ -44,56 +49,59 @@ void Game_Initialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 	d = XMFLOAT4(0.8f, 0.8f, 0.8f, 1.0f);	//���C�g�F�ݒ�
 	GlobalLight.SetDiffuse(d);
 
-	d = XMFLOAT4(0.65f, 0.65f, 0.95f, 1.0f);	//���C�g�A���r�G���g�F�ݒ�
+	d = XMFLOAT4(0.95f, 0.95f, 0.95f, 1.0f);	//���C�g�A���r�G���g�F�ݒ�
 	GlobalLight.SetAmbient(d);
 
+		MapInitialize(pDevice, pContext);
 
 
 }
 
 void Game_Finalize()
 {
+	ItemFinalize();
+	EnemyFinalize();
 	PlayerFinalize();
-	Field_Finalize();
-	Camera_Finalize();
-	//UnloadAudio(g_BgmID);//�T�E���h�̉��
+	MapFinalize();
+	//UnloadAudio(g_BgmID);//サウンドの開放
+	Camera2D_Finalize();
 }
 
 void Game_Update()
 {
-   if (IsControllerButtonDownTrigger(XINPUT_GAMEPAD_BACK) ||
+	if (IsControllerButtonDownTrigger(XINPUT_GAMEPAD_BACK) ||
 		Keyboard_IsKeyDownTrigger(KK_SPACE))
 	{
 		XMFLOAT4 color(0.0f, 0.0f, 0.0f, 1.0f);
 		SetFade(40.0f, color, FADE_OUT, SCENE_RESULT);
 		return;
 	}
-	//�X�V����
-	Camera_Update();					//��ԏ�
+	//�X�V����				//��ԏ�
+
 	GamepadUpdate();
-
-	Field_Update();
 	PlayerUpdate();
+	MapUpdate();
+	ItemUpdate();
 
+	// �v���C���[��ǂ�������J����(�v���C���[�̍X�V���I������u��v�ɌĂ�)
+	SetCamera2DPosition(PlayerGetPos());
+	Camera2D_Update();
+	EnemyUpdate();
 }
 
 void Game_Draw()
 {
-	{//2d
-		GlobalLight.SetEnable(false);
-		Shader_SetLight(GlobalLight.Light);
-		SetDepthTest(false);//�[�x�e�X�g����
-		PlayerDraw();
-	}
-	{//3d
-		SetDepthTest(true);//�[�x�e�X�g�L��
-		GlobalLight.SetEnable(true);
-		Shader_SetLight(GlobalLight.Light);
-		Camera_Draw();						//Field�̂�����
-		Field_Draw();
+	SetDepthTest(false);
 
-		GlobalLight.SetEnable(false);
-		Shader_SetLight(GlobalLight.Light);
-	}
+	GlobalLight.SetEnable(false);
+	Shader_SetLight(GlobalLight.Light);  //ライトOFFをシェーダーへ送る
+
+	Camera2D_Draw();       //カメラ位置とズームから行列を作る
+	Camera2D_Apply();      //行列をシェーダーへ送る
+	Shader_Begin();        //シェーダーを有効にする
+	MapDraw();
+	PlayerDraw();          //プレイヤーを一番手前にする（敵に隠れないようにするのであれば）
+	EnemyDraw();
+	ItemDraw();
+
 }
-
