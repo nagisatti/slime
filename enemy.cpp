@@ -40,6 +40,11 @@ namespace
 }
 
 //*****************************************************************************
+// ŠÖ”‰Šú‰»
+//*****************************************************************************
+
+
+//*****************************************************************************
 // ’è”
 //*****************************************************************************
 static constexpr float COLLISION_MARGIN{ 0.01f };//‰¡‚Ì“–‚½‚è”»’è‚Ì‚¾‚¯A‚‚³‚ğ­‚µ¬‚³‚­‚·‚é—Ê
@@ -49,6 +54,8 @@ static constexpr float COLLISION_MARGIN{ 0.01f };//‰¡‚Ì“–‚½‚è”»’è‚Ì‚¾‚¯A‚‚³‚
 //*****************************************************************************
 void EnemyInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 {
+	// ƒGƒlƒ~[‹¤’ÊƒŠƒ\[ƒX‰Šú‰»
+
 	g_pDevice = pDevice;
 	g_pContext = pContext;
 
@@ -58,7 +65,10 @@ void EnemyInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 	LoadFromWICFile(L"asset\\texture\\enemi-tojyanpu.png", WIC_FLAGS_NONE, &metadata, image);
 	CreateShaderResourceView(pDevice, image.GetImages(), image.GetImageCount(), metadata, &g_Texture);
 	assert(g_Texture);//“Ç‚İ‚İ¸”s‚Éƒ_ƒCƒAƒƒO‚ğ•\¦
-	// ƒGƒlƒ~[‹¤’ÊƒŠƒ\[ƒX‰Šú‰»
+	
+	// ƒGƒlƒ~[ì¬
+	CreateEnemy(XMFLOAT2{ 1.0f, 1.0f }, DOG);
+	CreateEnemy(XMFLOAT2{ -2.0f, 6.0f }, CROW);
 }
 
 //*****************************************************************************
@@ -66,6 +76,8 @@ void EnemyInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 //*****************************************************************************
 void EnemyFinalize()
 {
+	// Enemy‹¤’ÊƒŠƒ\[ƒX‰ğ•ú
+
 	for (int i = 0; i < ENEMY_MAX; i++)
 	{
 		if (g_enemy[i] != nullptr)
@@ -77,8 +89,6 @@ void EnemyFinalize()
 
 	// ƒeƒNƒXƒ`ƒƒ‰ğ•ú
 	SAFE_RELEASE(g_Texture);
-
-	// Enemy‹¤’ÊƒŠƒ\[ƒX‰ğ•ú
 }
 
 //*****************************************************************************
@@ -107,7 +117,6 @@ void Enemy::Update()
 	ENEMY_TYPE enemyType = GetType();
 	XMFLOAT2 enemyPosition = GetPos();
 	XMFLOAT2 enemyScale = GetScale();
-	XMFLOAT2 playerPos = PlayerGetPos();
 	float enemyDirection = GetDirection();
 	XMFLOAT2 enemyVelocity = XMFLOAT2(0.0f, 0.0f);
 	bool contactTrigger = GetContactTrigger();
@@ -130,36 +139,20 @@ void Enemy::Update()
 		}
 	}
 
-	// ˆÚ“®
-	if (enemyType == DOG)						// ‰¼@1.5 ` -4.0‚ğs‚Á‚½‚è‚«‚½‚èB’n–Ê“™‚Ì“–‚½‚è”»’è‚àd—Í‚à‚È‚µB¶‰E‚É“®‚­‚¾‚¯B
+	// ƒ^ƒCƒv‚²‚Æ‚Ì“®‚«‚Ì”h¶
+	switch (enemyType)
 	{
-		if (enemyDirection == 1.0f)
-		{
-			if (enemyPosition.x <= 1.5f)
-			{
-				enemyVelocity.x += 0.01f;
-			}
-			else
-			{
-				enemyVelocity.x = 0.0f;
-				SetDirection(-1.0f);
-			}
-		}
-		else if (enemyDirection == -1.0f)
-		{
-			if (enemyPosition.x >= -4.0f)
-			{
-				enemyVelocity.x += -0.01f;
-			}
-			else
-			{
-				enemyVelocity.x = 0.0f;
-				SetDirection(1.0f);
-			}
-		}
+	case DOG:
+		DogUpdate();
+		break;
+	case CROW:
+		CrowUpdate();
+		break;
+	case LOOSE_WATER_MONSTER:
+		break;
 	}
 	
-	// “–‚½‚è”»’è
+	// ƒvƒŒƒCƒ„[‚Æ‚Ì“–‚½‚è”»’è
 	if ((enemyPosition.x - (enemyScale.x / 2) < (player->GetPos().x + (player->GetScale().x / 2))) &&
 		(enemyPosition.x + (enemyScale.x / 2) > (player->GetPos().x - (player->GetScale().x / 2))) &&
 		(enemyPosition.y - (enemyScale.y / 2) < (player->GetPos().y + (player->GetScale().y / 2))) &&
@@ -188,10 +181,6 @@ void Enemy::Update()
 		SetColor(XMFLOAT4{ 1.0f, 1.0f, 1.0f, 1.0f });
 		SetContactTrigger(false);
 	}
-	
-	enemyPosition.x += enemyVelocity.x;
-	enemyPosition.y += enemyVelocity.y;
-	SetPos(enemyPosition);
 }
 
 //*****************************************************************************
@@ -285,3 +274,91 @@ for (int i = 0; i < ENEMY_MAX; i++)
 }		//‚Á‚ÄŠ´‚¶‚Åg‚¤
 
 */
+
+//*****************************************************************************
+// ƒGƒlƒ~[‚²‚Æ‚ÌUpdate”h¶
+//*****************************************************************************
+
+void Enemy::DogUpdate()
+{
+	XMFLOAT2 enemyPosition = GetPos();
+	XMFLOAT2 enemyScale = GetScale();
+	float enemyDirection = GetDirection();
+	XMFLOAT2 enemyVelocity = XMFLOAT2(0.0f, 0.0f);
+
+	//Player* player = GetPlayer();
+
+
+	if (enemyDirection == 1.0f)
+	{
+		if (enemyPosition.x <= 1.5f)
+		{
+			enemyVelocity.x += 0.01f;
+		}
+		else
+		{
+			enemyVelocity.x = 0.0f;
+			SetDirection(-1.0f);
+		}
+	}
+	else if (enemyDirection == -1.0f)
+	{
+		if (enemyPosition.x >= -4.0f)
+		{
+			enemyVelocity.x += -0.01f;
+		}
+		else
+		{
+			enemyVelocity.x = 0.0f;
+			SetDirection(1.0f);
+		}
+	}
+
+	enemyPosition.x += enemyVelocity.x;
+	enemyPosition.y += enemyVelocity.y;
+	SetPos(enemyPosition);
+}
+
+void Enemy::CrowUpdate()
+{
+	XMFLOAT2 enemyPosition = GetPos();
+	XMFLOAT2 enemyScale = GetScale();
+	float enemyDirection = GetDirection();
+	XMFLOAT2 enemyVelocity = XMFLOAT2(0.0f, 0.0f);
+
+	//Player* player = GetPlayer();
+
+	m_radiusX = 3.0f;
+	m_radiusY = 1.0f;
+	m_speed = 0.02f;
+
+	if (!m_ellipseInitialized)// ‘È‰~‰^“®‚Ì‰Šúİ’è
+	{
+		m_ellipseCenter.x =		// ‘È‰~‰^“®‚Ì’†SX
+			enemyPosition.x - sinf(m_ellipseStartAngle) * m_radiusX;
+
+		m_ellipseCenter.y =		// ‘È‰~‰^“®‚Ì’†SY
+			enemyPosition.y - cosf(m_ellipseStartAngle) * m_radiusY;
+
+		m_ellipseAngle = m_ellipseStartAngle;
+
+		m_ellipseInitialized = true;
+	}
+
+	enemyPosition.x = m_ellipseCenter.x +sinf(m_ellipseAngle) * m_radiusX;
+	enemyPosition.y = m_ellipseCenter.y + cosf(m_ellipseAngle) * m_radiusY;
+
+	m_ellipseAngle += m_speed;
+
+	if (GetPos().x < enemyPosition.x)
+	{
+		enemyDirection = 1.0f;
+	}
+	else if (GetPos().x > enemyPosition.x)
+	{
+		enemyDirection = -1.0f;
+	}
+
+	SetPos(enemyPosition);
+	SetDirection(enemyDirection);
+}

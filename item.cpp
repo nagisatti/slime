@@ -54,6 +54,8 @@ static constexpr float COLLISION_MARGIN{ 0.01f };//‰¡‚Ì“–‚½‚è”»’è‚Ì‚¾‚¯A‚‚³‚
 //*****************************************************************************
 void ItemInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 {
+	// ƒAƒCƒeƒ€‹¤’ÊƒŠƒ\[ƒX‰Šú‰»
+
 	g_pDevice = pDevice;
 	g_pContext = pContext;
 
@@ -63,6 +65,10 @@ void ItemInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 	LoadFromWICFile(L"asset\\texture\\item.png", WIC_FLAGS_NONE, &metadata, image);
 	CreateShaderResourceView(pDevice, image.GetImages(), image.GetImageCount(), metadata, &g_Texture);
 	assert(g_Texture);//“Ç‚İ‚İ¸”s‚Éƒ_ƒCƒAƒƒO‚ğ•\¦
+
+	// ƒAƒCƒeƒ€ì¬
+	CreateItem(XMFLOAT2{ 5.0f, 2.5f }, RINGO);
+	CreateItem(XMFLOAT2{ 7.0f, 2.5f }, PAN);
 }
 
 //*****************************************************************************
@@ -70,6 +76,8 @@ void ItemInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 //*****************************************************************************
 void ItemFinalize()
 {
+	// Item‹¤’ÊƒŠƒ\[ƒX‰ğ•ú
+
 	for (int i = 0; i < ITEM_MAX; i++)
 	{
 		if (g_item[i] != nullptr)
@@ -80,7 +88,7 @@ void ItemFinalize()
 	}
 
 	// ƒeƒNƒXƒ`ƒƒ‰ğ•ú
-	// Item‹¤’ÊƒŠƒ\[ƒX‰ğ•ú
+	SAFE_RELEASE(g_Texture);
 }
 
 //*****************************************************************************
@@ -111,7 +119,6 @@ void Item::Update()
 	ITEM_TYPE itemType = GetType();
 	XMFLOAT2 itemPosition = GetPos();
 	XMFLOAT2 itemScale = GetScale();
-	XMFLOAT2 playerPos = PlayerGetPos();
 	float itemDirection = GetDirection();
 	XMFLOAT2 itemVelocity = XMFLOAT2(0.0f, 0.0f);
 	bool contactTrigger = GetContactTrigger();
