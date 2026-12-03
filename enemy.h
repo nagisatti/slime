@@ -90,6 +90,12 @@ private:
 	float m_radiusY = 1.0f;	// 回転広さ縦
 	float m_speed = 0.02f;	// 回転スピード	
 	
+	// 鳥系の突進攻撃
+	XMFLOAT2 m_birdAttackStartPos{ 0.0f, 0.0f };
+	XMFLOAT2 m_birdAttackTargetPos{ 0.0f, 0.0f };
+	bool m_birdReturning = false;
+	float m_birdAttackCooldown = 0.0f;
+
 	//タイプ別アップデート
 	void DogUpdate();
 	void CrowUpdate();
