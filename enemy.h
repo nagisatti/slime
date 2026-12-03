@@ -81,10 +81,26 @@ private:
 	int m_animFrame = 0;// アニメーションフレーム
 	int m_animTimer = 0;// アニメーションタイマー
 
+	// 楕円運動
+	float m_ellipseAngle = 0.0f;			// 現在角度
+	float m_ellipseStartAngle = 0.0f;		// 開始角度
+	XMFLOAT2 m_ellipseCenter{ 0.0f, 0.0f };	// 楕円の中心
+	bool m_ellipseInitialized = false;		// 楕円運動初期化済みか
+	float m_radiusX = 3.0f;	// 回転広さ横
+	float m_radiusY = 1.0f;	// 回転広さ縦
+	float m_speed = 0.02f;	// 回転スピード	
+	
+	//タイプ別アップデート
+	void DogUpdate();
+	void CrowUpdate();
+
 public:
 	Enemy(XMFLOAT2 initialPos, float initialHp, ENEMY_TYPE type)
 		: Character(initialPos, initialHp), m_type(type) {
 	}
+	//Enemy(XMFLOAT2 initialPos, float initialHp, ENEMY_TYPE type)
+	//	: Character(initialPos, initialHp), m_type(type) {
+	//}
 	~Enemy() = default;
 
 	STATE GetState() const { return m_state; }
@@ -104,6 +120,7 @@ public:
 	void SetContactTrigger(bool contactTrigger) { m_contactTrigger = contactTrigger; }
 	void SetColor(const XMFLOAT4& color) { m_color = color; }
 	
+	// １体ごと
 	void Update();
 	void Draw();
 };

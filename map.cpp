@@ -3,7 +3,7 @@
 *
 *
 *    作成者 アキ  変更日 2026/11/23
-*
+*			アキ  変更日 2026/12/03
 *
 //======================================================================================*/
 
@@ -19,6 +19,7 @@
 #include "direct3d.h"
 #include "map.h"
 #include "shader.h"
+#include "collision.h"
 
 #include "sprite.h"
 
@@ -68,8 +69,7 @@ void MapInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 	}
 
 	
-	XMFLOAT2 startPos{ SCREEN_WIDTH/2-10.0f, SCREEN_HEIGHT /2+10.25f};
-
+	XMFLOAT2 startPos{ -(TILE_SIZE / 2.0f)*10, ((MapHeight - 1) * TILE_SIZE) / 2.0f};
 	// Allocate enough tiles for the map
 	Tile.clear();
 	Tile.resize(MapWidth * MapHeight);
@@ -184,7 +184,70 @@ TILE* GetTile(void)
 	return Tile.data();
 }
 
+bool TileIsSolid(int tileID)
+{
+	switch (tileID)
+	{
+	case 1: //草 
+	case 2: //土
+	case 3: //石
 
+		return true;
+	default:
+		return false;
+	}
+}
+
+bool MapCheckCollision(const DirectX::XMFLOAT2& pos, const DirectX::XMFLOAT2& size, DirectX::XMFLOAT2& hitPos, DirectX::XMFLOAT2& hitSize, int& hitTileID)
+{
+	hitTileID = 0; 
+
+	for (const TILE& tile : Tile)
+	{
+		if (!tile.use)
+		{
+			continue;
+		}
+		int tileID = tile.txt + 1;
+
+		if (!TileIsSolid(tileID))
+		{
+			continue;
+		}
+
+		//AABB 
+		if (CheckBoxCollider(pos, tile.pos, size, tile.size))
+		{
+			hitPos = tile.pos;
+			hitSize = tile.size;
+			hitTileID = tileID;
+			return true;
+		}
+	}
+	return false;
+}
+
+int GetTileType(const XMFLOAT2& pos, const XMFLOAT2& size)
+{
+	for (const TILE& tile : Tile)
+	{
+		if (!tile.use)
+		{
+			continue;
+		}
+
+		if (CheckBoxCollider(
+			pos,
+			tile.pos,
+			size,
+			tile.size))
+		{
+			return tile.txt + 1;
+		}
+	}
+
+	return 0; // No tile
+}
 
 bool LoadMapCSV(const char* filename)
 {
