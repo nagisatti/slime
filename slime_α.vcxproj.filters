@@ -49,6 +49,9 @@
     <Filter Include="Game\Scene\Title">
       <UniqueIdentifier>{b7adb3b3-6e9f-430f-b00b-52de6b84f596}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Game\Scene\GameOver">
+      <UniqueIdentifier>{d6605cfb-e5fc-4739-a350-4d0d91fea63f}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="camera.cpp">
@@ -119,6 +122,12 @@
     </ClCompile>
     <ClCompile Include="background.cpp">
       <Filter>Game\Map</Filter>
+    </ClCompile>
+    <ClCompile Include="item.cpp">
+      <Filter>Game\Object</Filter>
+    </ClCompile>
+    <ClCompile Include="GameOver.cpp">
+      <Filter>Game\Scene\GameOver</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -196,6 +205,12 @@
     <ClInclude Include="background.h">
       <Filter>Game\Map</Filter>
     </ClInclude>
+    <ClInclude Include="item.h">
+      <Filter>Game\Object</Filter>
+    </ClInclude>
+    <ClInclude Include="GameOver.h">
+      <Filter>Game\Scene\GameOver</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Audio.cpp" />
@@ -220,7 +235,6 @@
     <ClCompile Include="shader.cpp" />
     <ClCompile Include="sprite.cpp" />
     <ClCompile Include="Title.cpp" />
-    <ClCompile Include="item.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Audio.h" />
@@ -246,7 +260,6 @@
     <ClInclude Include="shader.h" />
     <ClInclude Include="sprite.h" />
     <ClInclude Include="Title.h" />
-    <ClInclude Include="item.h" />
   </ItemGroup>
   <ItemGroup>
     <Library Include="DirectXTex_Debug.lib" />
@@ -256,5 +269,8 @@
     <None Include="DirectXTex.inl" />
     <None Include="shader_pixel_2d.cso" />
     <None Include="shader_vertex_2d.cso" />
+    <None Include="asset\map\map.csv">
+      <Filter>Game\Map</Filter>
+    </None>
   </ItemGroup>
 </Project>

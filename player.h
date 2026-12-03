@@ -66,6 +66,7 @@ public:
 		MOVE,
 		JUMP,
 		DASH,
+		DEAD,
 		WATERMOVE,
 	};
 private:
@@ -92,6 +93,7 @@ private:
 
 	XMFLOAT2 m_stretchStart{}; // 伸ばし始めた位置
 	XMFLOAT2 m_stretchTip{};   // 現在の先端の位置
+	XMFLOAT2 m_stretchDirection{ 0.0f, 0.0f }; // 伸ばす向きの保存
 
 	int m_texFrame{ 0 };//テクスチャ用の変数
 
@@ -122,6 +124,7 @@ public:
 	XMFLOAT2 GetStretchStart() const { return m_stretchStart; }
 	XMFLOAT2 GetStretchTip() const { return m_stretchTip; }
 	int GetTexFrame() const { return m_texFrame; }
+	XMFLOAT2 GetStretchDirection() const{ return m_stretchDirection; }
 
 	XMFLOAT2 GetSize() const {
       const float waterRate = m_maxWater > 0.0f
@@ -150,6 +153,8 @@ public:
 	void SetStretchStart(const XMFLOAT2& pos) { m_stretchStart = pos; }
 	void SetStretchTip(const XMFLOAT2& pos) { m_stretchTip = pos; }
 	void SetTexFrame(const int texFrame) { m_texFrame = texFrame; }
+	void SetStretchDirection(const XMFLOAT2& direction){ m_stretchDirection = direction; }
+
 };
 
 //*****************************************************************************
