@@ -5,6 +5,7 @@
 *    タイトル画像を表示し、コントローラーの－ボタンでゲーム画面へ遷移する。
 *
 *    変更者 菅原 変更日 2026/11/22
+*    変更者 菅原 変更日 2026/12/03
 //======================================================================================*/
 
 //*****************************************************************************
@@ -36,7 +37,7 @@ void Title_Initialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 	//テクスチャ読み込みなど
 	TexMetadata		metadata;
 	ScratchImage	image;
-	LoadFromWICFile(L"asset\\texture\\invader_02.jpg", WIC_FLAGS_NONE, &metadata, image);
+	LoadFromWICFile(L"asset\\texture\\title.jpg", WIC_FLAGS_NONE, &metadata, image);
 	CreateShaderResourceView(pDevice, image.GetImages(), image.GetImageCount(), metadata, &g_Texture);
 	assert(g_Texture);//読み込み失敗時にダイアログを表示
 
