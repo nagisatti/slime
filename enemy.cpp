@@ -21,6 +21,7 @@
 #include "collision.h"
 
 #include "player.h"
+#include "map.h"
 
 //確認用
 #include "shader.h"
@@ -48,6 +49,10 @@ namespace
 // 定数
 //*****************************************************************************
 static constexpr float COLLISION_MARGIN{ 0.01f };//横の当たり判定の時だけ、高さを少し小さくする量
+static constexpr float BIRD_DETECTION_RANGE = 5.0f;	// プレイヤーを発見する距離
+static constexpr float BIRD_ATTACK_SPEED = 5.0f;	// 突進と帰還の速度
+static constexpr float BIRD_ATTACK_COOLDOWN = 3.0f;	// 突進クールタイム
+static constexpr float BIRD_RETURN_DISTANCE = 0.05f;// 開始位置への到着判定に使う誤差
 
 //*****************************************************************************
 // エネミー初期化
@@ -62,12 +67,12 @@ void EnemyInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 	// テクスチャ読み込み
 	TexMetadata		metadata;
 	ScratchImage	image;
-	LoadFromWICFile(L"asset\\texture\\enemi-tojyanpu.png", WIC_FLAGS_NONE, &metadata, image);
+	LoadFromWICFile(L"asset\\texture\\suraimu_05.png", WIC_FLAGS_NONE, &metadata, image);
 	CreateShaderResourceView(pDevice, image.GetImages(), image.GetImageCount(), metadata, &g_Texture);
 	assert(g_Texture);//読み込み失敗時にダイアログを表示
 	
 	// エネミー作成
-	CreateEnemy(XMFLOAT2{ 1.0f, 1.0f }, DOG);
+	CreateEnemy(XMFLOAT2{ -4.0f, 2.0f }, DOG);
 	CreateEnemy(XMFLOAT2{ -2.0f, 6.0f }, CROW);
 }
 
@@ -133,10 +138,22 @@ void Enemy::Update()
 
 		m_animFrame++;
 
-		if (m_animFrame >= 3)
+		switch (enemyType)
 		{
-			m_animFrame = 0;
+		case DOG:
+			if (m_animFrame >= 3)
+			{
+				m_animFrame = 0;
+			}
+				break;
+		case CROW:
+			if (m_animFrame >= 2)
+			{
+				m_animFrame = 0;
+			}
+				break;
 		}
+		
 	}
 
 	// タイプごとの動きの派生
@@ -201,17 +218,27 @@ void EnemyDraw()
 //=====１体ごとに使用しているか確認後描画=====
 void Enemy::Draw()
 {
+	ENEMY_TYPE enemyType = GetType();
 	XMFLOAT2 enemyScale = GetScale();
 	float enemyDirection = GetDirection();
 
-	enemyScale.x *= enemyDirection * 2.0f;
-	enemyScale.y *= -1.0 * 2.0f;
+	enemyScale.x *= enemyDirection;
+	enemyScale.y *= -1.0;
 	
 
 	// 敵描画
 	g_pContext->PSSetShaderResources(0, 1, &g_Texture);//g_Textureを使うように設定する
 
-	DrawSpriteEx(GetPos(), enemyScale, GetColor(), m_animFrame, 3, 3);
+	switch (enemyType)
+	{
+	case DOG:
+		DrawSpriteEx(GetPos(), enemyScale, GetColor(), m_animFrame + 1, 4, 4);
+		break;
+	case CROW:
+		enemyScale.x *= -1.0;
+		DrawSpriteEx(GetPos(), enemyScale, GetColor(), m_animFrame + 6, 4, 4);
+		break;
+	}
 }
 
 //*****************************************************************************
@@ -283,82 +310,349 @@ void Enemy::DogUpdate()
 {
 	XMFLOAT2 enemyPosition = GetPos();
 	XMFLOAT2 enemyScale = GetScale();
+	XMFLOAT2 enemyVelocity = GetVelocity();
 	float enemyDirection = GetDirection();
-	XMFLOAT2 enemyVelocity = XMFLOAT2(0.0f, 0.0f);
-
+	
 	//Player* player = GetPlayer();
 
+	const float moveSpeed = 1.0f;
 
-	if (enemyDirection == 1.0f)
+	XMFLOAT2 hitPosition{};
+	XMFLOAT2 hitSize{};
+	int hitTileID = 0;
+
+
+	// 左右移動速度
+	enemyVelocity.x = moveSpeed * enemyDirection;
+
+	// 重力
+	enemyVelocity.y -= GRAVITY * FRAME_TIME;
+
+
+	// ---X方向の移動と壁判定---
+	enemyPosition.x += enemyVelocity.x * FRAME_TIME;
+	// スケール（補正）
+	XMFLOAT2 collisionScaleX{ enemyScale.x, enemyScale.y - COLLISION_MARGIN };
+
+	if (MapCheckCollision(
+		enemyPosition,
+		collisionScaleX,
+		hitPosition,
+		hitSize,
+		hitTileID))
 	{
-		if (enemyPosition.x <= 1.5f)
+		if (enemyVelocity.x > 0.0f)
 		{
-			enemyVelocity.x += 0.01f;
+			enemyPosition.x =
+				hitPosition.x
+				- hitSize.x / 2.0f
+				- enemyScale.x / 2.0f;
+
+			enemyDirection = -1.0f;
 		}
-		else
+		else if (enemyVelocity.x < 0.0f)
 		{
-			enemyVelocity.x = 0.0f;
-			SetDirection(-1.0f);
+			enemyPosition.x =
+				hitPosition.x
+				+ hitSize.x / 2.0f
+				+ enemyScale.x / 2.0f;
+
+			enemyDirection = 1.0f;
 		}
+
+		enemyVelocity.x = 0.0f;
 	}
-	else if (enemyDirection == -1.0f)
+	
+	// ---Y方向の移動と床・天井判定---
+	enemyPosition.y += enemyVelocity.y * FRAME_TIME;
+
+	bool isGrounded = false;
+
+	if (MapCheckCollision(
+		enemyPosition,
+		enemyScale,
+		hitPosition,
+		hitSize,
+		hitTileID))
 	{
-		if (enemyPosition.x >= -4.0f)
+		// 落下中に床へ衝突
+		if (enemyVelocity.y < 0.0f)
 		{
-			enemyVelocity.x += -0.01f;
+			enemyPosition.y =
+				hitPosition.y
+				+ hitSize.y / 2.0f
+				+ enemyScale.y / 2.0f;
+
+			isGrounded = true;
 		}
-		else
+		// 上昇中に天井へ衝突
+		else if (enemyVelocity.y > 0.0f)
 		{
-			enemyVelocity.x = 0.0f;
-			SetDirection(1.0f);
+			enemyPosition.y =
+				hitPosition.y
+				- hitSize.y / 2.0f
+				- enemyScale.y / 2.0f;
 		}
+
+		enemyVelocity.y = 0.0f;
 	}
 
-	enemyPosition.x += enemyVelocity.x;
-	enemyPosition.y += enemyVelocity.y;
+
 	SetPos(enemyPosition);
+	SetVelocity(enemyVelocity);
+	SetDirection(enemyDirection);
+	SetIsGround(isGrounded);
 }
+
 
 void Enemy::CrowUpdate()
 {
+	Player* player = GetPlayer();
+
+	if (player == nullptr)
+	{
+		return;
+	}
+
 	XMFLOAT2 enemyPosition = GetPos();
-	XMFLOAT2 enemyScale = GetScale();
-	float enemyDirection = GetDirection();
-	XMFLOAT2 enemyVelocity = XMFLOAT2(0.0f, 0.0f);
 
-	//Player* player = GetPlayer();
-
-	m_radiusX = 3.0f;
-	m_radiusY = 1.0f;
-	m_speed = 0.02f;
-
-	if (!m_ellipseInitialized)// 楕円運動の初期設定
+	switch (GetState())
 	{
-		m_ellipseCenter.x =		// 楕円運動の中心X
-			enemyPosition.x - sinf(m_ellipseStartAngle) * m_radiusX;
+	case IDLE:
+	{
+		const float radiusX = m_radiusX;
+		const float radiusY = m_radiusY;
+		const float speed = m_speed;
 
-		m_ellipseCenter.y =		// 楕円運動の中心Y
-			enemyPosition.y - cosf(m_ellipseStartAngle) * m_radiusY;
+		// ==============================
+		// 楕円移動の初期設定
+		// ==============================
 
-		m_ellipseAngle = m_ellipseStartAngle;
+		if (!m_ellipseInitialized)
+		{
+			m_ellipseCenter.x = enemyPosition.x - sinf(m_ellipseStartAngle) * radiusX;
 
-		m_ellipseInitialized = true;
+			m_ellipseCenter.y = enemyPosition.y - cosf(m_ellipseStartAngle) * radiusY;
+
+			m_ellipseAngle = m_ellipseStartAngle;
+
+			m_ellipseInitialized = true;
+		}
+
+
+		// ==============================
+		// 楕円移動
+		// ==============================
+
+		XMFLOAT2 previousPosition = enemyPosition;
+
+		enemyPosition.x = m_ellipseCenter.x + sinf(m_ellipseAngle) * radiusX;
+
+		enemyPosition.y = m_ellipseCenter.y + cosf(m_ellipseAngle) * radiusY;
+
+		m_ellipseAngle += speed;
+
+		SetPos(enemyPosition);
+
+
+		// ==============================
+		// 向き
+		// ==============================
+
+		if (previousPosition.x < enemyPosition.x)
+		{
+			SetDirection(1.0f);
+		}
+		else if (previousPosition.x > enemyPosition.x)
+		{
+			SetDirection(-1.0f);
+		}
+
+
+		// ==============================
+		// クールタイム
+		// ==============================
+
+		if (m_birdAttackCooldown > 0.0f)
+		{
+			m_birdAttackCooldown -= FRAME_TIME;
+
+			if (m_birdAttackCooldown < 0.0f)
+			{
+				m_birdAttackCooldown = 0.0f;
+			}
+		}
+
+
+		// ==============================
+		// プレイヤー検知
+		// ==============================
+
+		if (m_birdAttackCooldown <= 0.0f)
+		{
+			XMFLOAT2 playerPosition = player->GetPos();
+
+			float distanceX = playerPosition.x - enemyPosition.x;
+
+			float distanceY = playerPosition.y - enemyPosition.y;
+
+			float distance = sqrtf(
+				distanceX * distanceX +
+				distanceY * distanceY
+			);
+
+			if (distance <= BIRD_DETECTION_RANGE)
+			{
+				m_birdAttackStartPos = enemyPosition;
+				m_birdAttackTargetPos = playerPosition;
+
+				m_birdReturning = false;
+
+				SetState(MOVE);
+			}
+		}
+
+		break;
 	}
 
-	enemyPosition.x = m_ellipseCenter.x +sinf(m_ellipseAngle) * m_radiusX;
-	enemyPosition.y = m_ellipseCenter.y + cosf(m_ellipseAngle) * m_radiusY;
 
-	m_ellipseAngle += m_speed;
-
-	if (GetPos().x < enemyPosition.x)
+	case MOVE:
 	{
-		enemyDirection = 1.0f;
-	}
-	else if (GetPos().x > enemyPosition.x)
-	{
-		enemyDirection = -1.0f;
-	}
+		// ==============================
+		// 目的地決定
+		// ==============================
 
-	SetPos(enemyPosition);
-	SetDirection(enemyDirection);
+		XMFLOAT2 destination;
+
+		if (!m_birdReturning)
+		{
+			destination = m_birdAttackTargetPos;
+		}
+		else
+		{
+			destination = m_birdAttackStartPos;
+		}
+
+
+		// ==============================
+		// 目的地への距離
+		// ==============================
+
+		float distanceX = destination.x - enemyPosition.x;
+
+		float distanceY = destination.y - enemyPosition.y;
+
+		float distance = sqrtf(
+			distanceX * distanceX +
+			distanceY * distanceY);
+
+
+		// ==============================
+		// 目的地に到着
+		// ==============================
+
+		if (distance <= BIRD_RETURN_DISTANCE)
+		{
+			// 突進先に到着した
+			if (!m_birdReturning)
+			{
+				m_birdReturning = true;
+			}
+
+			// 突進開始地点に戻った
+			else
+			{
+				SetPos(m_birdAttackStartPos);
+
+				m_birdReturning = false;
+
+				m_birdAttackCooldown = BIRD_ATTACK_COOLDOWN;
+
+				SetState(IDLE);
+			}
+
+			break;
+		}
+
+
+		// ==============================
+		// 目的地への方向
+		// ==============================
+
+		XMFLOAT2 moveDirection
+		{
+			distanceX / distance,
+			distanceY / distance
+		};
+
+
+		// ==============================
+		// 次の位置
+		// ==============================
+
+		XMFLOAT2 nextPosition
+		{
+			enemyPosition.x +
+			moveDirection.x *
+			BIRD_ATTACK_SPEED *
+			FRAME_TIME,
+
+			enemyPosition.y +
+			moveDirection.y *
+			BIRD_ATTACK_SPEED *
+			FRAME_TIME
+		};
+
+
+		// ==============================
+		// 突進中の当たり判定
+		// ==============================
+
+		if (!m_birdReturning)
+		{
+			XMFLOAT2 hitPosition{};
+			XMFLOAT2 hitSize{};
+			int hitTileID = 0;
+
+			bool hitMap = MapCheckCollision(
+				nextPosition,
+				GetScale(),
+				hitPosition,
+				hitSize,
+				hitTileID
+			);
+
+			if (hitMap)
+			{
+				// 突進を中断して帰還状態へ
+				m_birdReturning = true;
+
+				break;
+			}
+		}
+
+
+		// ==============================
+		// 向き
+		// ==============================
+
+		if (moveDirection.x > 0.0f)
+		{
+			SetDirection(1.0f);
+		}
+		else if (moveDirection.x < 0.0f)
+		{
+			SetDirection(-1.0f);
+		}
+
+
+		// ==============================
+		// 移動
+		// ==============================
+
+		SetPos(nextPosition);
+
+		break;
+	}
+	}
 }
