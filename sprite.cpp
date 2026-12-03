@@ -457,3 +457,64 @@ void DrawSpriteTxt(XMFLOAT2 pos, XMFLOAT2 size, float tx, float ty, float ts)
 	g_pContext->Draw(4, 0);//表示に使用する頂点数を指定
 
 }
+
+void DrawSpriteUV(XMFLOAT2 pos,XMFLOAT2 size,XMFLOAT4 color,XMFLOAT2 uvMin,XMFLOAT2 uvMax,float radian)
+{
+	g_pContext = Direct3D_GetDeviceContext();
+
+	D3D11_MAPPED_SUBRESOURCE msr{};
+
+	HRESULT hr = g_pContext->Map(g_pVertexBuffer,0,D3D11_MAP_WRITE_DISCARD,0,&msr);
+
+	if (FAILED(hr))	return;
+	
+	Vertex3D* v = static_cast<Vertex3D*>(msr.pData);
+
+	float halfWidth = size.x * 0.5f;
+	float halfHeight = size.y * 0.5f;
+
+	// 左上
+	v[0].position = {pos.x - halfWidth, pos.y + halfHeight, 0.0f};
+	v[0].color = color;
+	v[0].texCoord = { uvMin.x, uvMin.y };
+
+	// 右上
+	v[1].position = {pos.x + halfWidth, pos.y + halfHeight, 0.0f};
+	v[1].color = color;
+	v[1].texCoord = { uvMax.x, uvMin.y };
+
+	// 左下
+	v[2].position = {pos.x - halfWidth, pos.y - halfHeight, 0.0f};
+	v[2].color = color;
+	v[2].texCoord = { uvMin.x, uvMax.y };
+
+	// 右下
+	v[3].position = {pos.x + halfWidth, pos.y - halfHeight, 0.0f};
+	v[3].color = color;
+	v[3].texCoord = { uvMax.x, uvMax.y };
+
+	float cos = std::cos(radian);
+	float sin = std::sin(radian);
+
+	for (int i = 0; i < 4; ++i)
+	{
+		float x = v[i].position.x - pos.x;
+		float y = v[i].position.y - pos.y;
+
+		v[i].position.x = pos.x + x * cos - y * sin;
+		v[i].position.y = pos.y + x * sin + y * cos;
+	}
+
+	g_pContext->Unmap(g_pVertexBuffer, 0);
+
+	UINT stride = sizeof(Vertex3D);
+	UINT offset = 0;
+
+	g_pContext->IASetVertexBuffers(0, 1, &g_pVertexBuffer, &stride, &offset);
+
+	g_pContext->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
+
+	g_pContext->Draw(4, 0);
+
+
+}
