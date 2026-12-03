@@ -3,7 +3,7 @@
 *    プレイヤーの動きや状態を書いてる
 *
 *    作成者 大塚  変更日 2026/11/26
-*    更新者 三代川  変更日 2026/11/30
+*    更新者 三代川  変更日 2026/12/03
 *    更新者 アキ  変更日 2026/12/03
 *
 *
@@ -138,7 +138,7 @@ void PlayerInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 
 	TexMetadata metadata;
 	ScratchImage image;
-	HRESULT hr = LoadFromWICFile(L"asset\\texture\\yokonobi_01.png", WIC_FLAGS_NONE, &metadata, image);
+	HRESULT hr = LoadFromWICFile(L"asset\\texture\\suraimu_02_2.png", WIC_FLAGS_NONE, &metadata, image);
 
 	if (SUCCEEDED(hr))
 	{
@@ -519,9 +519,9 @@ static void PlayerMove(Player& player)
 	int frame = player.GetTexFrame();
 	frame++;
 
-	if (frame > 3)
+	if (frame > 2)
 	{
-		frame = 3;
+		frame = 2;
 	}
 
 	player.SetTexFrame(frame);
