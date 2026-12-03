@@ -24,6 +24,7 @@ void Game_Initialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 
 
 	Camera2D_Initialize();   //2Dカメラの初期化
+	MapInitialize(pDevice, pContext);
 	PlayerInitialize(pDevice, pContext);
 	EnemyInitialize(pDevice, pContext);
 	ItemInitialize(pDevice, pContext);
@@ -50,7 +51,6 @@ void Game_Initialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 	d = XMFLOAT4(0.95f, 0.95f, 0.95f, 1.0f);	//���C�g�A���r�G���g�F�ݒ�
 	GlobalLight.SetAmbient(d);
 
-		MapInitialize(pDevice, pContext);
 
 
 }
@@ -78,8 +78,8 @@ void Game_Update()
 	//�X�V����				//��ԏ�
 
 	GamepadUpdate();
-	PlayerUpdate();
 	MapUpdate();
+	PlayerUpdate();
 	ItemUpdate();
 
 	// �v���C���[��ǂ�������J����(�v���C���[�̍X�V���I������u��v�ɌĂ�)

@@ -3,6 +3,7 @@
 *    マップの状態を表す型と、初期化・更新に使う関数を宣言する。
 *
 *    作成者 アキ  変更日 2026/11/23
+*			アキ  変更日 2026/12/03
 *
 *
 //======================================================================================*/
@@ -35,6 +36,9 @@ enum TILESET
 	STONE,
 	WATER,
 
+
+
+	GOAL,
 	TILE_MAX
 };
 
@@ -64,6 +68,15 @@ void MapDraw();
 void SetTile(float x, float y, float w, float h, int txt);
 
 bool LoadMapCSV(const char* filename);
+
+bool TileIsSolid(int tileID);
+bool MapCheckCollision(	
+	const DirectX::XMFLOAT2& pos,
+	const DirectX::XMFLOAT2& size,
+	DirectX::XMFLOAT2& hitPos,
+	DirectX::XMFLOAT2& hitSize,
+	int& hitTileID);
+int GetTileType(const DirectX::XMFLOAT2& pos, const DirectX::XMFLOAT2& size);
 
 TILE* GetTile(void);
 

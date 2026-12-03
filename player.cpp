@@ -4,6 +4,7 @@
 *
 *    作成者 大塚  変更日 2026/11/26
 *    更新者 三代川  変更日 2026/11/30
+*    更新者 アキ  変更日 2026/12/03
 *
 *
 //======================================================================================*/
@@ -23,6 +24,7 @@
 #include <cmath>
 #include <vector>
 #include "fade.h"
+#include "map.h"
 
 //確認用
 #include "shader.h"
@@ -53,17 +55,17 @@ struct TestBlock
 	XMFLOAT2 size;//サイズ
 };
 
-static constexpr TestBlock TEST_BLOCKS[] =
-{
-	{{ 0.0f, 0.25f}, {20.0f, 0.5f}},  // 床   :上面の高さ y=0.5。横は20単位で画面を埋める
-	{{ 2.5f, 1.0f }, { 0.5f, 1.0f}},  // 壁   :床の上に立つ(y=0.5～1.5)
-	{{-1.8f, 1.8f }, { 1.2f, 0.3f}},  // 足場 :宙に浮いてる板
-};
+//static constexpr TestBlock TEST_BLOCKS[] =
+//{
+//	{{ 0.0f, 0.25f}, {20.0f, 0.5f}},  // 床   :上面の高さ y=0.5。横は20単位で画面を埋める
+//	{{ 2.5f, 1.0f }, { 0.5f, 1.0f}},  // 壁   :床の上に立つ(y=0.5～1.5)
+//	{{-1.8f, 1.8f }, { 1.2f, 0.3f}},  // 足場 :宙に浮いてる板
+//};
 
 //*****************************************************************************
 // グローバル変数
 //*****************************************************************************
-namespace 
+namespace
 {
 	//optional：値が存在するかもしれないし、しないかもしれない（ぬるぽかどうか判断する）
 	std::optional<Player> g_player;
@@ -106,7 +108,8 @@ static bool CheckJumpAndDash(Player& player);
 static bool CheckPlayerDead(const Player& player);
 static void ApplyGravity(Player& player);
 static void MoveAndCollide(Player& player);
-static bool HitTestField(const XMFLOAT2& pos, const XMFLOAT2& size, XMFLOAT2& hitPos, XMFLOAT2& hitSize);
+//static bool HitTestField(const XMFLOAT2& pos, const XMFLOAT2& size, XMFLOAT2& hitPos, XMFLOAT2& hitSize);
+static bool MapCollision(const XMFLOAT2& pos, const XMFLOAT2& size, XMFLOAT2& hitPos, XMFLOAT2& hitSize,int& hitTileID);
 static bool HitTestBody(const XMFLOAT2& pos, const XMFLOAT2& size, XMFLOAT2& hitPos, XMFLOAT2& hitSize);
 static bool HitEnemy(const XMFLOAT2& pos, const XMFLOAT2& size);
 static void ConsumeWater(Player& player, float stretchDistance);
@@ -129,7 +132,7 @@ void PlayerInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 
 	//emplace：凄い便利になった「new」みたいな感じ
 	g_player.emplace(XMFLOAT2{ 0.0f, 2.0f }, 10.0f);
-	
+
 	// 水分量の初期化
 	g_player->SetWater(100.0f);
 
@@ -191,7 +194,7 @@ void PlayerFinalize()
 
 	//テクスチャの開放
 	SAFE_RELEASE(g_playerTexture);
-    SAFE_RELEASE(g_waterTexture);
+	SAFE_RELEASE(g_waterTexture);
 	SAFE_RELEASE(g_waterFillTexture);
 	SAFE_RELEASE(g_detachedBodyTexture[0]);
 	SAFE_RELEASE(g_detachedBodyTexture[1]);
@@ -218,13 +221,13 @@ void PlayerUpdate()
 
 	// 一定時間経過後の身体の削除
 	detachedBody.erase(std::remove_if(
-			detachedBody.begin(),
-			detachedBody.end(),
-			[](const DetachedBody& body)
-			{
-				return body.remainingTime <= 0.0f;
-			}
-		),
+		detachedBody.begin(),
+		detachedBody.end(),
+		[](const DetachedBody& body)
+		{
+			return body.remainingTime <= 0.0f;
+		}
+	),
 		detachedBody.end()
 	);
 
@@ -264,12 +267,11 @@ void PlayerUpdate()
 		ApplyGravity(player);
 		MoveAndCollide(player);
 	}
+	////重力
+	//ApplyGravity(player);
+	////移動と当たり判定
+	//MoveAndCollide(player);
 
-	//重力
-	ApplyGravity(player);
-
-	//移動と当たり判定
-	MoveAndCollide(player);
 
 	if (CheckPlayerDead(player))
 	{
@@ -293,10 +295,10 @@ void PlayerDraw()
 	SetBlendState(BLENDSTATE_ALFA);
 
 	//仮の地面・壁
-	for (const TestBlock& block : TEST_BLOCKS)
-	{
-		DrawSprite(block.pos, block.size, COLOR_BLOCK);
-	}
+	//for (const TestBlock& block : TEST_BLOCKS)
+	//{
+	//	DrawSprite(block.pos, block.size, COLOR_BLOCK);
+	//}
 
 	for (const DetachedBody& body : detachedBody)
 	{
@@ -309,7 +311,7 @@ void PlayerDraw()
 	{
 		angle = g_atAngle;
 	}
-	XMFLOAT2 drawSize = {player.GetSize().x * angle, -player.GetSize().y};
+	XMFLOAT2 drawSize = { player.GetSize().x * angle, -player.GetSize().y };
 	DrawSpriteEx(player.GetPos(), drawSize, COLOR_PLAYER, player.GetTexFrame(), 3, 3);
 	g_atAngle = angle;
 
@@ -354,21 +356,21 @@ static void DrawWaterGauge(const Player& player)
 		? (std::clamp)(player.GetWater() / maxWater, 0.0f, 1.0f)
 		: 0.0f;
 
-    const float screenWidth = static_cast<float>(Direct3D_GetBackBufferWidth());
+	const float screenWidth = static_cast<float>(Direct3D_GetBackBufferWidth());
 	const float screenHeight = static_cast<float>(Direct3D_GetBackBufferHeight());
 	const float gaugeX = screenWidth * 0.5f;
 	const float gaugeY = screenHeight - WATER_GAUGE_BOTTOM - WATER_GAUGE_HEIGHT * 0.5f;
 	const float innerWidth = WATER_GAUGE_WIDTH - WATER_GAUGE_INSET_X * 2.0f;
-  const float innerLeft = gaugeX - WATER_GAUGE_WIDTH * 0.5f + WATER_GAUGE_INSET_X;
+	const float innerLeft = gaugeX - WATER_GAUGE_WIDTH * 0.5f + WATER_GAUGE_INSET_X;
 
 	if (waterRate > 0.0f)
 	{
-     const float waterWidth = innerWidth * waterRate;
+		const float waterWidth = innerWidth * waterRate;
 
 		if (g_waterFillTexture)
 		{
 			Direct3D_GetDeviceContext()->PSSetShaderResources(0, 1, &g_waterFillTexture);
-           DrawScreenRectCrop(innerLeft + waterWidth * 0.5f, gaugeY - 1.0f, waterWidth, WATER_GAUGE_HEIGHT,
+			DrawScreenRectCrop(innerLeft + waterWidth * 0.5f, gaugeY - 1.0f, waterWidth, WATER_GAUGE_HEIGHT,
 				waterRate,
 				XMFLOAT4{ 1.0f, 1.0f, 1.0f, 1.0f });
 		}
@@ -611,12 +613,12 @@ static void PlayerWaterMove(Player& player)
 				{
 					std::abs(tip.x - start.x) + size.x,
 					std::abs(tip.y - start.y) + size.y
-				},5.0f});
+				},5.0f });
 
-			// 今追加した体の上に本体を置く
-			DetachedBody& body = detachedBody.back();
+				// 今追加した体の上に本体を置く
+				DetachedBody& body = detachedBody.back();
 
-			nextPos.y = body.pos.y + body.size.y * 0.5f	+ size.y * 0.5f;
+				nextPos.y = body.pos.y + body.size.y * 0.5f + size.y * 0.5f;
 		}
 
 		player.SetPos(nextPos);
@@ -656,7 +658,7 @@ static void PlayerWaterMove(Player& player)
 	// 確定した長さを使って先端を更新
 	UpdateStretchTip(player, direction);
 
-	float stretchDistance =	(std::max)(0.0f, player.GetCurLength() - oldLength);
+	float stretchDistance = (std::max)(0.0f, player.GetCurLength() - oldLength);
 
 	ConsumeWater(player, stretchDistance);
 
@@ -669,7 +671,7 @@ static void PlayerDead(Player& player)
 {
 	//リザルトシーンへ遷移する
 	//SetScene(SCENE_RESULT);
-	
+
 	// フェード処理中は何もしない
 	if (GetFadeState() != FADE_NONE)
 	{
@@ -873,12 +875,22 @@ static void MoveAndCollide(Player& player)
 	XMFLOAT2 size = player.GetSize();
 	XMFLOAT2 hitPos;
 	XMFLOAT2 hitSize;
+	int hitTileID = 0;
 
 	pos.x += velocity.x * FRAME_TIME;
 	XMFLOAT2 sizeForX{ size.x, size.y - COLLISION_MARGIN };
 
-	if (HitTestField(pos, sizeForX, hitPos, hitSize))
+	if (MapCollision(pos, sizeForX, hitPos, hitSize, hitTileID))
 	{
+		switch (hitTileID)
+		{
+		//テスト用
+		case 3:
+			XMFLOAT4 color(0.0f, 0.0f, 0.0f, 1.0f);
+			SetFade(40.0f, color, FADE_OUT, SCENE_RESULT);
+			break;
+		}
+			
 		if (velocity.x > 0.0f)
 		{
 			pos.x = hitPos.x - hitSize.x / 2 - size.x / 2;
@@ -908,7 +920,7 @@ static void MoveAndCollide(Player& player)
 	pos.y += velocity.y * FRAME_TIME;
 
 	bool isLanded = false;
-	if (HitTestField(pos, size, hitPos, hitSize))
+	if (MapCollision(pos, size, hitPos, hitSize, hitTileID))
 	{
 		if (velocity.y < 0.0f)
 		{
@@ -963,18 +975,23 @@ static void MoveAndCollide(Player& player)
 //*****************************************************************************
 // 地面と当たっているか調べる
 //*****************************************************************************
-static bool HitTestField(const XMFLOAT2& pos, const XMFLOAT2& size, XMFLOAT2& hitPos, XMFLOAT2& hitSize)
+//static bool HitTestField(const XMFLOAT2& pos, const XMFLOAT2& size, XMFLOAT2& hitPos, XMFLOAT2& hitSize)
+//{
+//	for (const TestBlock& block : TEST_BLOCKS)
+//	{
+//		if (CheckBoxCollider(pos, block.pos, size, block.size))
+//		{
+//			hitPos = block.pos;
+//			hitSize = block.size;
+//			return true;
+//		}
+//	}
+//	return false;
+//}
+
+static bool MapCollision(const XMFLOAT2& pos, const XMFLOAT2& size, XMFLOAT2& hitPos, XMFLOAT2& hitSize, int& hitTileID)
 {
-	for (const TestBlock& block : TEST_BLOCKS)
-	{
-		if (CheckBoxCollider(pos, block.pos, size, block.size))
-		{
-			hitPos = block.pos;
-			hitSize = block.size;
-			return true;
-		}
-	}
-	return false;
+	return MapCheckCollision(pos, size, hitPos, hitSize, hitTileID);
 }
 
 //*****************************************************************************
@@ -1022,7 +1039,7 @@ static float LimitStretchLength(Player& player, float nextLength)
 			float boxHalfCross = (horizontal ? boxSize.y : boxSize.x) * 0.5f;
 
 			// 体の幅から外れた障害物は対象外
-			if (std::abs(boxCross - startCross)	>= halfCross + boxHalfCross)
+			if (std::abs(boxCross - startCross) >= halfCross + boxHalfCross)
 			{
 				return;
 			}
@@ -1035,15 +1052,15 @@ static float LimitStretchLength(Player& player, float nextLength)
 				return;
 			}
 
-			float gap =	forwardDistance - boxHalfAxis - halfAxis;
+			float gap = forwardDistance - boxHalfAxis - halfAxis;
 
 			nextLength = (std::min)(nextLength, (std::max)(0.0f, gap));
 		};
 
-	for (const TestBlock& block : TEST_BLOCKS)
-	{
-		limitByBox(block.pos, block.size);
-	}
+	//for (const TestBlock& block : TEST_BLOCKS)
+	//{
+	//	limitByBox(block.pos, block.size);
+	//}
 
 	for (const DetachedBody& body : detachedBody)
 	{
