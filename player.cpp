@@ -936,21 +936,25 @@ static void MoveAndCollide(Player& player)
 	pos.x += velocity.x * FRAME_TIME;
 	XMFLOAT2 sizeForX{ size.x, size.y - COLLISION_MARGIN };
 
+	//移動中のフィールドとの当たり判定
 	if (MapCollision(pos, sizeForX, hitPos, hitSize, hitTileID))
 	{
+		//当たり判定のあるタイルのID(?)
 		switch (hitTileID)
 		{
 		//テスト用
-		case 3:
+		case 3://ゴール
 			XMFLOAT4 color(0.0f, 0.0f, 0.0f, 1.0f);
 			SetFade(40.0f, color, FADE_OUT, SCENE_RESULT);
 			break;
 		}
 			
+		//右に移動している
 		if (velocity.x > 0.0f)
 		{
 			pos.x = hitPos.x - hitSize.x / 2 - size.x / 2;
 		}
+		//左に移動している
 		else if (velocity.x < 0.0f)
 		{
 			pos.x = hitPos.x + hitSize.x / 2 + size.x / 2;
@@ -959,12 +963,15 @@ static void MoveAndCollide(Player& player)
 		velocity.x = 0.0f;
 	}
 
+	//伸びている体とフィールドの当たり判定
 	if (HitTestBody(pos, sizeForX, hitPos, hitSize))
 	{
+		//右に伸びている
 		if (velocity.x > 0.0f)
 		{
 			pos.x = hitPos.x - hitSize.x / 2 - size.x / 2;
 		}
+		//左に伸びている
 		else if (velocity.x < 0.0f)
 		{
 			pos.x = hitPos.x + hitSize.x / 2 + size.x / 2;
@@ -975,14 +982,17 @@ static void MoveAndCollide(Player& player)
 
 	pos.y += velocity.y * FRAME_TIME;
 
-	bool isLanded = false;
+	bool isLanded = false;//地面と接しているか
+	//着地の当たり判定
 	if (MapCollision(pos, size, hitPos, hitSize, hitTileID))
 	{
+		//着地した
 		if (velocity.y < 0.0f)
 		{
 			pos.y = hitPos.y + hitSize.y / 2 + size.y / 2;
 			isLanded = true;
 		}
+		//天井
 		else if (velocity.y > 0.0f)
 		{
 			pos.y = hitPos.y - hitSize.y / 2 - size.y / 2;
@@ -991,13 +1001,16 @@ static void MoveAndCollide(Player& player)
 		velocity.y = 0.0f;
 	}
 
+	//伸びているからだの着地当たり判定
 	if (HitTestBody(pos, size, hitPos, hitSize))
 	{
+		//着地した
 		if (velocity.y < 0.0f)
 		{
 			pos.y = hitPos.y + hitSize.y / 2 + size.y / 2;
 			isLanded = true;
 		}
+		//天井
 		else if (velocity.y > 0.0f)
 		{
 			pos.y = hitPos.y - hitSize.y / 2 - size.y / 2;
