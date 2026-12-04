@@ -32,3 +32,6 @@ void DrawSpriteAq(XMFLOAT2 pos, XMFLOAT2 size,
 
 
 void DrawSpriteTxt(XMFLOAT2 pos, XMFLOAT2 size, float tx, float ty, float ts);
+
+// êLÇ—ÇÈêgëÃÇÃï`âÊ
+void DrawSpriteUV(XMFLOAT2 pos,XMFLOAT2 size,XMFLOAT4 color,XMFLOAT2 uvMin,XMFLOAT2 uvMax,float radian = 0.0f);

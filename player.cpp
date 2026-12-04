@@ -2,7 +2,7 @@
 *  ・player.cpp
 *    プレイヤーの動きや状態を書いてる
 *
-*    作成者 大塚  変更日 2026/11/26
+*    作成者 大塚  変更日 2026/12/04
 *    更新者 三代川  変更日 2026/12/03
 *    更新者 アキ  変更日 2026/12/03
 *
@@ -77,7 +77,7 @@ static ID3D11ShaderResourceView* g_playerTexture = nullptr;
 static ID3D11ShaderResourceView* g_waterTexture = nullptr;
 static ID3D11ShaderResourceView* g_waterFillTexture = nullptr;
 
-static ID3D11ShaderResourceView* g_detachedBodyTexture[2] = { nullptr };
+static ID3D11ShaderResourceView* g_stretchTexture = nullptr;
 
 static	ID3D11Device* g_pDevice = NULL;
 static	ID3D11DeviceContext* g_pContext = NULL;
@@ -119,6 +119,7 @@ static void DrawWaterGauge(const Player& player);
 static void DrawScreenRect(float x, float y, float width, float height, const XMFLOAT4& color);
 static void DrawScreenRectCrop(float x, float y, float width, float height, float texRight, const XMFLOAT4& color);
 static float LimitStretchLength(Player& player, float nextLength);
+static void DrawStretchBody(const XMFLOAT2& start,const XMFLOAT2& tip,const XMFLOAT2& size);
 
 #pragma endregion
 
@@ -163,22 +164,13 @@ void PlayerInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 		CreateShaderResourceView(Direct3D_GetDevice(), image.GetImages(), image.GetImageCount(), metadata, &g_waterFillTexture);
 	}
 
-	// 伸びた体のテクスチャ(左右)
+	// 伸びた体のテクスチャ
 	metadata = {};
 	image.Release();
-	hr = LoadFromWICFile(L"asset\\texture\\suraimu_02.png", WIC_FLAGS_NONE, &metadata, image);
+	hr = LoadFromWICFile(L"asset\\texture\\nobi.png", WIC_FLAGS_NONE, &metadata, image);
 	if (SUCCEEDED(hr))
 	{
-		CreateShaderResourceView(Direct3D_GetDevice(), image.GetImages(), image.GetImageCount(), metadata, &g_detachedBodyTexture[0]);
-	}
-
-	// 伸びた体のテクスチャ(上)
-	metadata = {};
-	image.Release();
-	hr = LoadFromWICFile(L"asset\\texture\\suraimu_03.png", WIC_FLAGS_NONE, &metadata, image);
-	if (SUCCEEDED(hr))
-	{
-		CreateShaderResourceView(Direct3D_GetDevice(), image.GetImages(), image.GetImageCount(), metadata, &g_detachedBodyTexture[1]);
+		CreateShaderResourceView(Direct3D_GetDevice(), image.GetImages(), image.GetImageCount(), metadata, &g_stretchTexture);
 	}
 
 	detachedBody.clear();
@@ -196,8 +188,7 @@ void PlayerFinalize()
 	SAFE_RELEASE(g_playerTexture);
 	SAFE_RELEASE(g_waterTexture);
 	SAFE_RELEASE(g_waterFillTexture);
-	SAFE_RELEASE(g_detachedBodyTexture[0]);
-	SAFE_RELEASE(g_detachedBodyTexture[1]);
+	SAFE_RELEASE(g_stretchTexture);
 }
 
 //*****************************************************************************
@@ -300,50 +291,112 @@ void PlayerDraw()
 	//	DrawSprite(block.pos, block.size, COLOR_BLOCK);
 	//}
 
+	Direct3D_GetDeviceContext()->PSSetShaderResources(0, 1, &g_stretchTexture);
+
 	for (const DetachedBody& body : detachedBody)
 	{
-		DrawSprite(body.pos, body.size, COLOR_PLAYER);
+		DrawStretchBody(body.stretchStart, body.stretchTip, body.playerSize);
 	}
 
-	//プレイヤー
-	float angle = GetInputX();
-	if (angle == 0.0f)
+	Direct3D_GetDeviceContext()->PSSetShaderResources(0, 1, &g_playerTexture);
+
+	if (player.GetState() != Player::WATERMOVE)
 	{
-		angle = g_atAngle;
-	}
-	XMFLOAT2 drawSize = { player.GetSize().x * angle, -player.GetSize().y };
-	DrawSpriteEx(player.GetPos(), drawSize, COLOR_PLAYER, player.GetTexFrame(), 3, 3);
-	g_atAngle = angle;
+		float angle = GetInputX();
 
-	// 伸ばした体の描画
-	if (player.GetState() == Player::WATERMOVE)
-	{
-		const XMFLOAT2 start = player.GetStretchStart();
-		const XMFLOAT2 tip = player.GetStretchTip();
-		const XMFLOAT2 size = player.GetSize();
-
-		const float minWater = player.GetMaxWater() * 0.05f;
-
-		if (player.GetWater() < minWater)
+		if (angle == 0.0f)
 		{
-			// 伸長を止める。WATERMOVEを維持して体の表示を残す。
-			return;
+			angle = g_atAngle;
 		}
 
-		const XMFLOAT2 center{
-			(start.x + tip.x) * 0.5f,
-			(start.y + tip.y) * 0.5f
+		XMFLOAT2 drawSize{
+			player.GetSize().x * angle,
+			-player.GetSize().y
 		};
 
-		const XMFLOAT2 stretchSize{
-			std::abs(tip.x - start.x) + size.x,
-			std::abs(tip.y - start.y) + size.y
-		};
+		DrawSpriteEx(player.GetPos(), drawSize,COLOR_PLAYER, player.GetTexFrame(), 3, 3);
 
-		DrawSprite(center, stretchSize, COLOR_PLAYER);
+		g_atAngle = angle;
 	}
 
+
+	if (player.GetState() == Player::WATERMOVE)
+	{
+		DrawStretchBody(
+			player.GetStretchStart(),
+			player.GetStretchTip(),
+			player.GetSize()
+		);
+	}
+
+
 	DrawWaterGauge(player);
+
+}
+
+static void DrawStretchBody(const XMFLOAT2& start, const XMFLOAT2& tip, const XMFLOAT2& size)
+{
+	// 向き
+	float dx = tip.x - start.x;
+	// 横
+	float dy = tip.y - start.y;
+	// 縦
+	float length = std::sqrt(dx * dx + dy * dy);
+
+	// ガード処理
+	if (length <= 0.0f)return;
+
+	XMFLOAT2 direction{ dx / length, dy / length };
+	// 縦向きかどうかを判断
+	bool ver = std::abs(dy) > std::abs(dx);
+	// 縦じゃないかつ伸びてる
+	bool left = !ver && dx < 0.0f;
+
+	float rotation = ver ? (dy > 0.0f ? XM_PIDIV2 : -XM_PIDIV2) : 0.0f;
+	// 身体の太さを決める
+	float thickness = ver ? size.x : size.y;
+	// 根本と先端のそれぞれの長さを計算 0.5は仮の表示比率
+	float capWidth = (ver ? size.y : size.x) * 0.5f;
+
+	Direct3D_GetDeviceContext()->PSSetShaderResources(0, 1, &g_stretchTexture);
+
+	// 同じ回転・反転設定で各パーツを描く
+	// 描画関数の用意
+	auto drawPart = [&](XMFLOAT2 pos, float width,float uMin, float uMax)
+		{
+			DrawSpriteUV(
+				pos,
+				XMFLOAT2{ width, thickness },
+				COLOR_PLAYER,
+				XMFLOAT2{ left ? uMax : uMin, 1.0f / 3.0f },
+				XMFLOAT2{ left ? uMin : uMax, 2.0f / 3.0f },
+				rotation
+			);
+		};
+
+	drawPart(
+		XMFLOAT2{
+			start.x - direction.x * capWidth * 0.5f,
+			start.y - direction.y * capWidth * 0.5f
+		},
+		capWidth, 0.0f, 1.0f / 3.0f
+	);
+
+	drawPart(
+		XMFLOAT2{
+			(start.x + tip.x) * 0.5f,
+			(start.y + tip.y) * 0.5f
+		},
+		length, 1.0f / 3.0f, 2.0f / 3.0f
+	);
+
+	drawPart(
+		XMFLOAT2{
+			tip.x + direction.x * capWidth * 0.5f,
+			tip.y + direction.y * capWidth * 0.5f
+		},
+		capWidth, 2.0f / 3.0f, 1.0f
+	);
 }
 
 //*****************************************************************************
@@ -615,8 +668,11 @@ static void PlayerWaterMove(Player& player)
 					std::abs(tip.y - start.y) + size.y
 				},5.0f });
 
-				// 今追加した体の上に本体を置く
 				DetachedBody& body = detachedBody.back();
+
+				body.stretchStart = start;
+				body.stretchTip = tip;
+				body.playerSize = size;
 
 				nextPos.y = body.pos.y + body.size.y * 0.5f + size.y * 0.5f;
 		}

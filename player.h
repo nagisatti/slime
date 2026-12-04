@@ -53,6 +53,10 @@ struct DetachedBody
 	XMFLOAT2 pos;
 	XMFLOAT2 size;
 	float remainingTime;
+
+	XMFLOAT2 stretchStart{};
+	XMFLOAT2 stretchTip{};
+	XMFLOAT2 playerSize{};
 };
 
 //*****************************************************************************
@@ -96,6 +100,7 @@ private:
 	XMFLOAT2 m_stretchDirection{ 0.0f, 0.0f }; // 伸ばす向きの保存
 
 	int m_texFrame{ 0 };//テクスチャ用の変数
+
 
 
 	// 移動
