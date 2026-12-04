@@ -73,7 +73,8 @@ void EnemyInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 	
 	// エネミー作成
 	CreateEnemy(XMFLOAT2{ -4.0f, 2.0f }, DOG);
-	CreateEnemy(XMFLOAT2{ -2.0f, 6.0f }, CROW);
+	CreateEnemy(XMFLOAT2{ 58.0f, 5.0f }, CROW);
+	CreateEnemy(XMFLOAT2{ 58.0f, -2.0f }, DOG);
 }
 
 //*****************************************************************************

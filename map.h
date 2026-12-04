@@ -21,7 +21,7 @@
 
 //#define		MAP_X			(30)
 //#define		MAP_Y			(11)
-#define		TILE_SIZE		(1.5f)
+#define		TILE_SIZE		(1.25f)
 #define		TEXTURE_SIZE	(0.25f)
 
 extern std::vector<std::vector<int>> MapChip;
