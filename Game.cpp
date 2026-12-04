@@ -22,7 +22,6 @@ static LIGHTOBJECT GlobalLight;
 void Game_Initialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 {
 
-
 	Camera2D_Initialize();   //2Dカメラの初期化
 	MapInitialize(pDevice, pContext);
 	PlayerInitialize(pDevice, pContext);
@@ -76,15 +75,15 @@ void Game_Update()
 		return;
 	}
 	//�X�V����				//��ԏ�
-
 	GamepadUpdate();
-	MapUpdate();
-	PlayerUpdate();
-	ItemUpdate();
 
-	// �v���C���[��ǂ�������J����(�v���C���[�̍X�V���I������u��v�ɌĂ�)
-	SetCamera2DPosition(PlayerGetPos());
 	Camera2D_Update();
+	PlayerUpdate();
+	if(!MapEditor()){SetCamera2DPosition(PlayerGetPos());}
+
+	MapUpdate();
+	ItemUpdate();
+	// �v���C���[��ǂ�������J����(�v���C���[�̍X�V���I������u��v�ɌĂ�)
 	EnemyUpdate();
 }
 
