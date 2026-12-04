@@ -173,11 +173,11 @@ void MapUpdate()
 
 	if (inMap && mouse.leftButton && !prvL)
 	{
-		SetTile(mx, my, currentTile);
+			SetTile(mx, my, currentTile);
 	}
 	if (inMap && mouse.rightButton && !prvR)
 	{
-		SetTile(mx, my, 0);
+			SetTile(mx, my, 0);
 	}
 
 	prvScroll = mouse.scrollWheelValue;
@@ -235,7 +235,10 @@ void SetTile(int x, int y, int tileID)
 	{
 		return;
 	}
-
+	if (MapChip[y][x] == tileID)
+	{
+		return;
+	}
 	MapChip[y][x] = tileID;
 
 	MapRebuild();
