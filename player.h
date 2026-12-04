@@ -25,7 +25,7 @@ static constexpr XMFLOAT2 PLAYER_BASE_SIZE{ 1.0f, 1.0f };
 static constexpr XMFLOAT2 PLAYER_SCALE{ 1.0f, 1.0f };//大きさの倍率
 
 //--------------------移動--------------------
-static constexpr float PLAYER_SPEED_MAX{ 1.0f };//プレイヤー移動の最大速度
+static constexpr float PLAYER_SPEED_MAX{ 1.5f };//プレイヤー移動の最大速度
 
 //--------------------ダッシュ--------------------
 static constexpr float PLAYER_DASH_LENGTH{ 3.0f };//ダッシュの移動距離
@@ -90,9 +90,9 @@ private:
 	float m_water{ 0.0f };           // プレイヤーの現在の水分量
 	float m_maxWater{ 100.0f };      // 最大水分量
 	float m_slowRateWater{ 0.0f };   // 水分減速率
-	float m_decayWater{ 0.5f };      // 水分減少率
+	float m_decayWater{ 1.5f };      // 水分減少率
 	float m_maxLength{ 5.0f };       // 身体を伸ばせる最大距離
-	float m_longerSpeed{ 1.0f };     // 身体を伸ばす速度
+	float m_longerSpeed{ 1.5f };     // 身体を伸ばす速度
 	float m_currentLength{ 0.0f };   // 現在の伸びた距離
 
 	XMFLOAT2 m_stretchStart{}; // 伸ばし始めた位置

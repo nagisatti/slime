@@ -70,7 +70,7 @@ void ItemInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 	//CreateItem(XMFLOAT2{ 5.0f, 2.5f }, RINGO);
 	//CreateItem(XMFLOAT2{ 7.0f, 2.5f }, PAN);
 	CreateItem(XMFLOAT2{ 23.0f, 4.5f }, RINGO);
-	CreateItem(XMFLOAT2{ 50.5f, -3.0f }, RINGO);
+	CreateItem(XMFLOAT2{ 50.5f, 0.65f }, RINGO);
 }
 
 //*****************************************************************************
