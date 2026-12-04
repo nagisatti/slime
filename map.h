@@ -65,10 +65,6 @@ void MapFinalize();
 void MapUpdate();
 void MapDraw();
 
-void SetTile(float x, float y, float w, float h, int txt);
-
-bool LoadMapCSV(const char* filename);
-
 bool TileIsSolid(int tileID);
 bool MapCheckCollision(	
 	const DirectX::XMFLOAT2& pos,
@@ -78,6 +74,15 @@ bool MapCheckCollision(
 	int& hitTileID);
 int GetTileType(const DirectX::XMFLOAT2& pos, const DirectX::XMFLOAT2& size);
 
-TILE* GetTile(void);
+void SetTile(int x, int y, int tileID);
+void MapReload();
+void MapRebuild();
+bool MouseToMap(const XMFLOAT2& worldPos, int& mx, int& my);
+bool MapEditor();
 
+
+bool MapSaveCSV(const char* filename);
+bool LoadMapCSV(const char* filename);
+
+const std::vector<TILE>& GetTiles();
 #endif // !MAP_H#pragma once

@@ -16,12 +16,16 @@
 #include <string>
 #include <vector>
 #include <DirectXMath.h>
+#include <cmath>
+
 #include "direct3d.h"
 #include "map.h"
 #include "shader.h"
 #include "collision.h"
-
+#include "keyboard.h"
+#include "mouse.h"
 #include "sprite.h"
+#include "camera2d.h"
 
 
 
@@ -35,9 +39,16 @@ static	ID3D11ShaderResourceView* g_Texture;
 const float SCREEN_WIDTH = (float)Direct3D_GetBackBufferWidth();
 const float SCREEN_HEIGHT = (float)Direct3D_GetBackBufferHeight();
 
-float u = 0.0f;
-float v = 0.0f;
-int txt=0;
+//エディター用
+int currentTile = 1;
+const int MAX_TILE = 4;		//タイル数に合わせた
+bool prvL = false;
+bool prvR = false;
+int prvScroll = 0;
+XMFLOAT2 previewPos{ 0.0f, 0.0f };
+bool showPreview = false;
+XMFLOAT4 previewColor{1.0f,1.0f,1.0f,0.5f};
+bool editMode = false;
 
 std::vector<std::vector<int>> MapChip;
 
@@ -46,7 +57,7 @@ std::vector<TILE> Tile;
 int MapWidth = 0;
 int MapHeight = 0;
 
-
+XMFLOAT2 startPos;
 
 //*****************************************************************************
 // 初期化
@@ -68,52 +79,8 @@ void MapInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 		return;
 	}
 
+	MapRebuild();
 	
-	XMFLOAT2 startPos{ -(TILE_SIZE / 2.0f)*10, ((MapHeight - 1) * TILE_SIZE) / 2.0f};
-	// Allocate enough tiles for the map
-	Tile.clear();
-	Tile.resize(MapWidth * MapHeight);
-
-	// Initialize tiles
-	for (int i = 0; i < static_cast<int>(Tile.size()); i++)
-	{
-		Tile[i].pos = XMFLOAT2(0.0f, 0.0f);
-
-		Tile[i].size = XMFLOAT2(
-			TILE_SIZE,
-			TILE_SIZE
-		);
-
-		Tile[i].use = false;
-		Tile[i].txt = GRASS;
-
-		Tile[i].col = XMFLOAT4(
-			1.0f,
-			1.0f,
-			1.0f,
-			1.0f
-		);
-	}
-
-	// Generate map tiles
-	for (int y = 0; y < MapHeight; y++)
-	{
-		for (int x = 0; x < MapWidth; x++)
-		{
-			int tileID = MapChip[y][x];
-
-			if (tileID != 0)
-			{
-				SetTile(
-					startPos.x+x * TILE_SIZE,
-					startPos.y-y * TILE_SIZE,
-					TILE_SIZE,
-					TILE_SIZE,
-					tileID-1
-				);
-			}
-		}
-	}
 }
 
 
@@ -135,6 +102,89 @@ void MapFinalize()
 //*****************************************************************************
 void MapUpdate()
 {
+
+	if (Keyboard_IsKeyDownTrigger(KK_I))
+	{
+		editMode = !editMode;
+	}
+	if (!editMode)
+	{
+		showPreview = false;
+		Mouse_State mouse{};
+		Mouse_GetState(&mouse);
+
+		prvL = mouse.leftButton;
+		prvR = mouse.rightButton;
+
+		return;
+	}
+
+	if (Keyboard_IsKeyDownTrigger(KK_R))
+	{
+		MapReload();
+	}
+	
+	if (editMode&&Keyboard_IsKeyDownTrigger(KK_Z))
+	{
+		MapSaveCSV("asset\\map\\map.csv");
+	}
+
+	Mouse_State mouse{};
+	Mouse_GetState(&mouse);
+	int mouseScroll = mouse.scrollWheelValue - prvScroll;
+	int steps = mouseScroll / WHEEL_DELTA;
+	if (mouseScroll != 0)
+	{
+		if (steps > 0)
+		{
+			currentTile--;
+		}
+		else if (steps < 0)
+		{
+			currentTile++;
+		}
+		if (currentTile > MAX_TILE)
+		{
+			currentTile = 1;
+		}
+		if (currentTile < 1)
+		{
+			currentTile = MAX_TILE;
+		}
+	}
+	
+	XMFLOAT2 mouseScreen{static_cast<float>(mouse.x), static_cast<float>(mouse.y)};
+
+	XMFLOAT2 mouseWorld = Camera2D_ScreenToWorld(mouseScreen);
+
+	int mx = 0;
+	int my = 0;
+
+	bool inMap = MouseToMap(mouseWorld, mx, my);
+	showPreview = inMap && !mouse.rightButton;
+
+	if (showPreview)
+	{
+		previewPos = XMFLOAT2(
+			startPos.x + mx * TILE_SIZE,
+			startPos.y - my * TILE_SIZE
+		);
+	}
+
+	if (inMap && mouse.leftButton && !prvL)
+	{
+		SetTile(mx, my, currentTile);
+	}
+	if (inMap && mouse.rightButton && !prvR)
+	{
+		SetTile(mx, my, 0);
+	}
+
+	prvScroll = mouse.scrollWheelValue;
+	prvL = mouse.leftButton;
+	prvR = mouse.rightButton;
+
+
 
 }
 
@@ -159,29 +209,42 @@ void MapDraw()
 				Tile[i].txt, 4, 4);
 		}
 	}
-	
-}
 
-
-void SetTile(float x, float y, float w, float h, int txt)
-{
-	for (int i = 0; i < static_cast<int>(Tile.size()); i++)
+	if (editMode&&showPreview)
 	{
-		if (!Tile[i].use)
-		{
-			Tile[i].pos = XMFLOAT2(x, y);
-			Tile[i].size = XMFLOAT2(w, h);
-			Tile[i].use = true;
-			Tile[i].txt = txt;
-
-			break;
-		}
+		DrawSpriteAq(
+			previewPos,
+			XMFLOAT2(TILE_SIZE, TILE_SIZE),
+			previewColor,
+			currentTile - 1,4,4
+		);
 	}
 }
 
-TILE* GetTile(void)
+
+void SetTile(int x, int y, int tileID)
 {
-	return Tile.data();
+	if (x < 0 || x >= MapWidth || 
+		y < 0 || y >= MapHeight)
+	{
+		return;
+	}
+
+
+	if (tileID < 0 || tileID>16)
+	{
+		return;
+	}
+
+	MapChip[y][x] = tileID;
+
+	MapRebuild();
+
+}
+
+const std::vector<TILE>& GetTiles()
+{
+	return Tile;
 }
 
 bool TileIsSolid(int tileID)
@@ -329,3 +392,154 @@ bool LoadMapCSV(const char* filename)
 
 	return true;
 }
+
+
+void MapRebuild()
+{
+	Tile.clear();
+
+	startPos={ -(TILE_SIZE / 2.0f) * 10, ((MapHeight - 1) * TILE_SIZE) / 2.0f };
+
+	Tile.reserve(MapWidth * MapHeight);
+
+	for (int y = 0; y < MapHeight; y++)
+	{
+		for (int x = 0; x < MapWidth; x++)
+		{
+			int tileID = MapChip[y][x];
+
+			if (tileID <= 0)
+			{
+				continue;
+			}
+
+			TILE tile{};
+
+			tile.pos = XMFLOAT2(
+				startPos.x + x * TILE_SIZE,
+				startPos.y - y * TILE_SIZE
+			);
+
+			tile.size = XMFLOAT2(
+				TILE_SIZE,
+				TILE_SIZE
+			);
+
+			tile.use = true;
+
+			// CSV ID ー＞テクスチャ
+			tile.txt = tileID - 1;
+
+			tile.col = XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f);
+
+			Tile.push_back(tile);
+		}
+	}
+
+
+}
+
+
+void MapReload()
+{
+	if (!LoadMapCSV("asset\\map\\map.csv"))
+	{
+		return;
+	}
+
+	MapRebuild();
+}
+
+
+
+bool MouseToMap(const XMFLOAT2& worldPos,int&mx, int& my)
+{
+	mx = static_cast<int>(floorf((worldPos.x - startPos.x + TILE_SIZE / 2.0f) / TILE_SIZE));
+	my = static_cast<int>(floorf((startPos.y - worldPos.y + TILE_SIZE / 2.0f) / TILE_SIZE));
+
+	return (mx >= 0 && mx < MapWidth &&
+			my >= 0 && my < MapHeight);
+
+}
+
+
+bool MapEditor()
+{
+	return editMode;
+}
+
+
+
+
+
+
+bool MapSaveCSV(const char* filename)
+{
+	std::ofstream file(filename);
+
+	if (!file.is_open())
+	{
+		return false;
+	}
+
+	for (int y = 0; y < MapHeight; y++)
+	{
+		for (int x = 0; x < MapWidth; x++)
+		{
+			file << MapChip[y][x];
+
+			if (x < MapWidth - 1)
+			{
+				file << ",";
+			}
+		}
+
+		file << "\n";
+	}
+
+	return file.good();
+}
+
+
+
+//無視	
+	//for (int i = 0; i < static_cast<int>(Tile.size()); i++)
+	//{
+	//	Tile[i].pos = XMFLOAT2(0.0f, 0.0f);
+	//	Tile[i].size = XMFLOAT2(
+	//		TILE_SIZE,
+	//		TILE_SIZE
+	//	);
+	//	Tile[i].use = false;
+	//	Tile[i].txt = GRASS;
+	//	Tile[i].col = XMFLOAT4(
+	//		1.0f,
+	//		1.0f,
+	//		1.0f,
+	//		1.0f
+	//	);
+	//}
+	////タイル生成
+	//for (int y = 0; y < MapHeight; y++)
+	//{
+	//	for (int x = 0; x < MapWidth; x++)
+	//	{
+	//		int tileID = MapChip[y][x];
+	//		if (tileID != 0)
+	//		{
+	//			SetTile(
+	//				startPos.x + x * TILE_SIZE,
+	//				startPos.y - y * TILE_SIZE,
+	//				TILE_SIZE,
+	//				TILE_SIZE,
+	//				tileID - 1
+	//			);
+	//		}
+	//	}
+	//}
+	// 
+	// 
+//TILE* GetTile(void)
+//{
+//	return Tile.data();
+//}
