@@ -74,6 +74,7 @@ namespace
 
 //プレイヤー専用のテクスチャ
 static ID3D11ShaderResourceView* g_playerTexture = nullptr;
+static ID3D11ShaderResourceView* g_playerJumpTexture = nullptr;
 static ID3D11ShaderResourceView* g_waterTexture = nullptr;
 static ID3D11ShaderResourceView* g_waterFillTexture = nullptr;
 
@@ -137,14 +138,24 @@ void PlayerInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 	// 水分量の初期化
 	g_player->SetWater(100.0f);
 
+	//移動
 	TexMetadata metadata;
 	ScratchImage image;
 	HRESULT hr = LoadFromWICFile(L"asset\\texture\\suraimu_02_2.png", WIC_FLAGS_NONE, &metadata, image);
-
 	if (SUCCEEDED(hr))
 	{
 		hr = CreateShaderResourceView(Direct3D_GetDevice(), image.GetImages(), image.GetImageCount(), metadata, &g_playerTexture);
 	}
+
+	//ジャンプ
+	metadata = {};
+	image.Release();
+	hr = LoadFromWICFile(L"asset\\texture\\jyanputohurikotohensin_02.png", WIC_FLAGS_NONE, &metadata, image);
+	if (SUCCEEDED(hr))
+	{
+		hr = CreateShaderResourceView(Direct3D_GetDevice(), image.GetImages(), image.GetImageCount(), metadata, &g_playerJumpTexture);
+	}
+
 
 	// 水分ゲージの外枠テクスチャ
 	metadata = {};
@@ -186,6 +197,7 @@ void PlayerFinalize()
 
 	//テクスチャの開放
 	SAFE_RELEASE(g_playerTexture);
+	SAFE_RELEASE(g_playerJumpTexture);
 	SAFE_RELEASE(g_waterTexture);
 	SAFE_RELEASE(g_waterFillTexture);
 	SAFE_RELEASE(g_stretchTexture);
@@ -300,7 +312,7 @@ void PlayerDraw()
 
 	Direct3D_GetDeviceContext()->PSSetShaderResources(0, 1, &g_playerTexture);
 
-	if (player.GetState() != Player::WATERMOVE)
+	if (player.GetState() != Player::WATERMOVE && player.GetState() != Player::JUMP)
 	{
 		float angle = GetInputX();
 
@@ -329,6 +341,16 @@ void PlayerDraw()
 		);
 	}
 
+	if (player.GetState() == Player::JUMP)
+	{
+
+		XMFLOAT2 drawSize{
+			player.GetSize().x,
+			-player.GetSize().y
+		};
+		Direct3D_GetDeviceContext()->PSSetShaderResources(0, 1, &g_playerJumpTexture);
+		DrawSpriteEx(player.GetPos(), drawSize, COLOR_PLAYER, player.GetTexFrame(), 4, 4);
+	}
 
 	DrawWaterGauge(player);
 
@@ -595,6 +617,15 @@ static void PlayerJump(Player& player)
 
 	//空中でも左右に動ける
 	ApplyMoveInput(player);
+
+	int frame = player.GetTexFrame();
+	frame++;
+
+	if (frame > 2)
+	{
+		frame = 2;
+	}
+	player.SetTexFrame(frame);
 }
 
 //*****************************************************************************
