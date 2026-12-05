@@ -67,8 +67,9 @@ void ItemInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 	assert(g_Texture);//読み込み失敗時にダイアログを表示
 
 	// アイテム作成
-	//CreateItem(XMFLOAT2{ 5.0f, 2.5f }, RINGO);
+	//CreateItem(XMFLOAT2{ 5.0f, 1.0f }, RINGO);
 	//CreateItem(XMFLOAT2{ 7.0f, 2.5f }, PAN);
+	//CreateItem(XMFLOAT2{ 9.0f, 1.0f }, PAN);
 	CreateItem(XMFLOAT2{ 23.0f, 4.5f }, RINGO);
 	CreateItem(XMFLOAT2{ 50.5f, 0.65f }, RINGO);
 }
@@ -141,13 +142,18 @@ void Item::Update()
 		{
 			SetColor(XMFLOAT4{ 0.0f, 0.0f, 1.0f, 1.0f });
 
-			if ((player->GetWater() + 20.0f) < player->GetMaxWater())
+			if (player->GetWater() != player->GetMaxWater())
 			{
-				player->SetWater(player->GetWater() + 20.0f);// 水分値増加
-			}
-			else
-			{
-				player->SetWater(player->GetMaxWater());
+				if ((player->GetWater() + 20.0f) < player->GetMaxWater())
+				{
+					player->SetWater(player->GetWater() + 20.0f);// 水分値増加
+					player->SetPos(XMFLOAT2{ player->GetPos().x, player->GetPos().y + 0.05f });// プレイヤー位置ずらし
+				}
+				else
+				{
+					player->SetWater(player->GetMaxWater());
+					player->SetPos(XMFLOAT2{ player->GetPos().x, player->GetPos().y + 0.05f });
+				}
 			}
 
 			SetContactTrigger(true);
