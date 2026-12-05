@@ -169,6 +169,7 @@ void PlayerInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext);
 void PlayerFinalize();
 void PlayerUpdate();
 void PlayerDraw();
+bool HitTestBody(const XMFLOAT2& pos, const XMFLOAT2& size, XMFLOAT2& hitPos, XMFLOAT2& hitSize);
 
 const XMFLOAT2& PlayerGetPos();
 Player* GetPlayer();
