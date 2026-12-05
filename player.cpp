@@ -111,7 +111,6 @@ static void ApplyGravity(Player& player);
 static void MoveAndCollide(Player& player);
 //static bool HitTestField(const XMFLOAT2& pos, const XMFLOAT2& size, XMFLOAT2& hitPos, XMFLOAT2& hitSize);
 static bool MapCollision(const XMFLOAT2& pos, const XMFLOAT2& size, XMFLOAT2& hitPos, XMFLOAT2& hitSize,int& hitTileID);
-static bool HitTestBody(const XMFLOAT2& pos, const XMFLOAT2& size, XMFLOAT2& hitPos, XMFLOAT2& hitSize);
 static bool HitEnemy(const XMFLOAT2& pos, const XMFLOAT2& size);
 static void ConsumeWater(Player& player, float stretchDistance);
 static void StartStretch(Player& player);
@@ -936,6 +935,7 @@ static bool CheckPlayerDead(const Player& player)
 	//どの条件にも当てはまらない
 	return false;
 }
+
 //*****************************************************************************
 // 重力加算
 //*****************************************************************************
@@ -1097,7 +1097,7 @@ static bool MapCollision(const XMFLOAT2& pos, const XMFLOAT2& size, XMFLOAT2& hi
 //*****************************************************************************
 // 伸びた身体との当たり判定
 //*****************************************************************************
-static bool HitTestBody(const XMFLOAT2& pos, const XMFLOAT2& size, XMFLOAT2& hitPos, XMFLOAT2& hitSize)
+bool HitTestBody(const XMFLOAT2& pos, const XMFLOAT2& size, XMFLOAT2& hitPos, XMFLOAT2& hitSize)
 {
 	for (const DetachedBody& body : detachedBody)
 	{
