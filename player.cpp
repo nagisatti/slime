@@ -74,6 +74,7 @@ namespace
 
 //プレイヤー専用のテクスチャ
 static ID3D11ShaderResourceView* g_playerTexture = nullptr;
+static ID3D11ShaderResourceView* g_playerJumpTexture = nullptr;
 static ID3D11ShaderResourceView* g_waterTexture = nullptr;
 static ID3D11ShaderResourceView* g_waterFillTexture = nullptr;
 
@@ -137,14 +138,24 @@ void PlayerInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 	// 水分量の初期化
 	g_player->SetWater(100.0f);
 
+	//移動
 	TexMetadata metadata;
 	ScratchImage image;
 	HRESULT hr = LoadFromWICFile(L"asset\\texture\\suraimu_02_2.png", WIC_FLAGS_NONE, &metadata, image);
-
 	if (SUCCEEDED(hr))
 	{
 		hr = CreateShaderResourceView(Direct3D_GetDevice(), image.GetImages(), image.GetImageCount(), metadata, &g_playerTexture);
 	}
+
+	//ジャンプ
+	metadata = {};
+	image.Release();
+	hr = LoadFromWICFile(L"asset\\texture\\jyanputohurikotohensin_02.png", WIC_FLAGS_NONE, &metadata, image);
+	if (SUCCEEDED(hr))
+	{
+		hr = CreateShaderResourceView(Direct3D_GetDevice(), image.GetImages(), image.GetImageCount(), metadata, &g_playerJumpTexture);
+	}
+
 
 	// 水分ゲージの外枠テクスチャ
 	metadata = {};
@@ -186,6 +197,7 @@ void PlayerFinalize()
 
 	//テクスチャの開放
 	SAFE_RELEASE(g_playerTexture);
+	SAFE_RELEASE(g_playerJumpTexture);
 	SAFE_RELEASE(g_waterTexture);
 	SAFE_RELEASE(g_waterFillTexture);
 	SAFE_RELEASE(g_stretchTexture);
@@ -300,7 +312,7 @@ void PlayerDraw()
 
 	Direct3D_GetDeviceContext()->PSSetShaderResources(0, 1, &g_playerTexture);
 
-	if (player.GetState() != Player::WATERMOVE)
+	if (player.GetState() != Player::WATERMOVE && player.GetState() != Player::JUMP)
 	{
 		float angle = GetInputX();
 
@@ -329,6 +341,16 @@ void PlayerDraw()
 		);
 	}
 
+	if (player.GetState() == Player::JUMP)
+	{
+
+		XMFLOAT2 drawSize{
+			player.GetSize().x,
+			-player.GetSize().y
+		};
+		Direct3D_GetDeviceContext()->PSSetShaderResources(0, 1, &g_playerJumpTexture);
+		DrawSpriteEx(player.GetPos(), drawSize, COLOR_PLAYER, player.GetTexFrame(), 4, 4);
+	}
 
 	DrawWaterGauge(player);
 
@@ -595,6 +617,15 @@ static void PlayerJump(Player& player)
 
 	//空中でも左右に動ける
 	ApplyMoveInput(player);
+
+	int frame = player.GetTexFrame();
+	frame++;
+
+	if (frame > 2)
+	{
+		frame = 2;
+	}
+	player.SetTexFrame(frame);
 }
 
 //*****************************************************************************
@@ -936,21 +967,25 @@ static void MoveAndCollide(Player& player)
 	pos.x += velocity.x * FRAME_TIME;
 	XMFLOAT2 sizeForX{ size.x, size.y - COLLISION_MARGIN };
 
+	//移動中のフィールドとの当たり判定
 	if (MapCollision(pos, sizeForX, hitPos, hitSize, hitTileID))
 	{
+		//当たり判定のあるタイルのID(?)
 		switch (hitTileID)
 		{
 		//テスト用
-		case 3:
+		case 3://ゴール
 			XMFLOAT4 color(0.0f, 0.0f, 0.0f, 1.0f);
 			SetFade(40.0f, color, FADE_OUT, SCENE_RESULT);
 			break;
 		}
 			
+		//右に移動している
 		if (velocity.x > 0.0f)
 		{
 			pos.x = hitPos.x - hitSize.x / 2 - size.x / 2;
 		}
+		//左に移動している
 		else if (velocity.x < 0.0f)
 		{
 			pos.x = hitPos.x + hitSize.x / 2 + size.x / 2;
@@ -959,12 +994,15 @@ static void MoveAndCollide(Player& player)
 		velocity.x = 0.0f;
 	}
 
+	//伸びている体とフィールドの当たり判定
 	if (HitTestBody(pos, sizeForX, hitPos, hitSize))
 	{
+		//右に伸びている
 		if (velocity.x > 0.0f)
 		{
 			pos.x = hitPos.x - hitSize.x / 2 - size.x / 2;
 		}
+		//左に伸びている
 		else if (velocity.x < 0.0f)
 		{
 			pos.x = hitPos.x + hitSize.x / 2 + size.x / 2;
@@ -975,14 +1013,17 @@ static void MoveAndCollide(Player& player)
 
 	pos.y += velocity.y * FRAME_TIME;
 
-	bool isLanded = false;
+	bool isLanded = false;//地面と接しているか
+	//着地の当たり判定
 	if (MapCollision(pos, size, hitPos, hitSize, hitTileID))
 	{
+		//着地した
 		if (velocity.y < 0.0f)
 		{
 			pos.y = hitPos.y + hitSize.y / 2 + size.y / 2;
 			isLanded = true;
 		}
+		//天井
 		else if (velocity.y > 0.0f)
 		{
 			pos.y = hitPos.y - hitSize.y / 2 - size.y / 2;
@@ -991,13 +1032,16 @@ static void MoveAndCollide(Player& player)
 		velocity.y = 0.0f;
 	}
 
+	//伸びているからだの着地当たり判定
 	if (HitTestBody(pos, size, hitPos, hitSize))
 	{
+		//着地した
 		if (velocity.y < 0.0f)
 		{
 			pos.y = hitPos.y + hitSize.y / 2 + size.y / 2;
 			isLanded = true;
 		}
+		//天井
 		else if (velocity.y > 0.0f)
 		{
 			pos.y = hitPos.y - hitSize.y / 2 - size.y / 2;
