@@ -921,6 +921,12 @@ static bool CheckPlayerDead(const Player& player)
 		return false;
 	}
 
+	// 水分量がなくなった場合
+	if (player.GetWater() <= 0.0f)
+	{
+		return true;
+	}
+
 	//フィールドから落下
 	if (player.GetPos().y < PLAYER_DEAD_LINE)
 	{
