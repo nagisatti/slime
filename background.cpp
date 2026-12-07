@@ -33,7 +33,7 @@ void BackGroundInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 	// テクスチャ読み込み
 	TexMetadata metadata;
 	ScratchImage image;
-	LoadFromWICFile(L"Asset\\Texture\\background.png", WIC_FLAGS_NONE, &metadata, image);
+	LoadFromWICFile(L"Asset\\Texture\\background_2.png", WIC_FLAGS_NONE, &metadata, image);
 	CreateShaderResourceView(pDevice, image.GetImages(),
 		image.GetImageCount(), metadata, &g_Texture);
 	assert(g_Texture);
