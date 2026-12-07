@@ -42,19 +42,8 @@ static constexpr float MIN_WATER_GAGE{ 20.0f }; // 特殊移動時に必要な�
 static constexpr float WATER_GAUGE_WIDTH{ 1000.0f };
 static constexpr float WATER_GAUGE_HEIGHT{ 78.0f };
 static constexpr float WATER_GAUGE_BOTTOM{ 42.0f };
-static constexpr float WATER_FILL_WIDTH_SCALE{ 0.99f };
-static constexpr float WATER_FILL_OFFSET_X{ 15.0f };
-static constexpr float WATER_ATLAS_FRAME_TOP{ 0.0f };
-static constexpr float WATER_ATLAS_FRAME_BOTTOM{ 1.0f / 3.0f };
-static constexpr float WATER_ATLAS_FILL_TOP{ 1.0f / 3.0f };
-static constexpr float WATER_ATLAS_FILL_BOTTOM{ 2.0f / 3.0f };
-static constexpr float WATER_ATLAS_LOW_FILL_TOP{ 2.0f / 3.0f };
-static constexpr float WATER_ATLAS_LOW_FILL_BOTTOM{ 1.0f };
-static constexpr float WATER_LOW_FILL_OFFSET_Y{ 5.0f };
-static constexpr float WATER_FIXED_LEFT_WIDTH{ 32.0f };
-static constexpr float WATER_ATLAS_LEFT_CAP_RIGHT{ 1.0f / 6.0f };
 static constexpr float WATER_GAUGE_RADIUS{ 18.0f };
-static constexpr float WATER_GAUGE_INSET_X{ 0.0f };
+static constexpr float WATER_GAUGE_INSET_X{ 12.0f };
 static constexpr float WATER_GAUGE_INSET_Y{ 30.0f };
 static constexpr XMFLOAT4 COLOR_WATER_GAUGE{ 0.62f, 0.88f, 0.92f, 1.0f };
 static constexpr float STICK_DEDZONE{ 0.2f };//スティック入力の最小範囲（これ以上小さい数値は0.0fとみなす）
@@ -128,11 +117,7 @@ static void StartStretch(Player& player);
 static void UpdateStretchTip(Player& player, const XMFLOAT2& direction);
 static void DrawWaterGauge(const Player& player);
 static void DrawScreenRect(float x, float y, float width, float height, const XMFLOAT4& color);
-static void DrawScreenRectUV(float x, float y, float width, float height,
-	float texTop, float texBottom, const XMFLOAT4& color);
 static void DrawScreenRectCrop(float x, float y, float width, float height, float texRight, const XMFLOAT4& color);
-static void DrawScreenRectCropUV(float x, float y, float width, float height,
-  float texLeft, float texRight, float texTop, float texBottom, const XMFLOAT4& color);
 static float LimitStretchLength(Player& player, float nextLength);
 static void DrawStretchBody(const XMFLOAT2& start,const XMFLOAT2& tip,const XMFLOAT2& size);
 
@@ -174,22 +159,20 @@ void PlayerInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 	// 水分ゲージの外枠テクスチャ
 	metadata = {};
 	image.Release();
-	hr = LoadFromWICFile(L"asset\\texture\\Water2.png", WIC_FLAGS_NONE, &metadata, image);
+	hr = LoadFromWICFile(L"asset\\texture\\Water.png", WIC_FLAGS_NONE, &metadata, image);
 	if (SUCCEEDED(hr))
 	{
 		CreateShaderResourceView(Direct3D_GetDevice(), image.GetImages(), image.GetImageCount(), metadata, &g_waterTexture);
 	}
 
-	// 水分ゲージの水色部分もWater2.pngの中段を使用
+	// 水分ゲージの水色部分テクスチャ
 	metadata = {};
 	image.Release();
-	hr = LoadFromWICFile(L"asset\\texture\\Water2.png", WIC_FLAGS_NONE, &metadata, image);
+	hr = LoadFromWICFile(L"asset\\texture\\Water1.png", WIC_FLAGS_NONE, &metadata, image);
 	if (SUCCEEDED(hr))
 	{
 		CreateShaderResourceView(Direct3D_GetDevice(), image.GetImages(), image.GetImageCount(), metadata, &g_waterFillTexture);
 	}
-
-	
 
 	// 伸びた体のテクスチャ
 	metadata = {};
@@ -456,56 +439,26 @@ static void DrawWaterGauge(const Player& player)
 
 	if (waterRate > 0.0f)
 	{
-        const float waterWidth = innerWidth * waterRate * WATER_FILL_WIDTH_SCALE;
+		const float waterWidth = innerWidth * waterRate;
 
- if (waterRate > 0.0f && g_waterFillTexture)
+		if (g_waterFillTexture)
 		{
-           const bool isDecreasing = waterRate < 1.0f;
-			const float fillTop = isDecreasing ? WATER_ATLAS_LOW_FILL_TOP : WATER_ATLAS_FILL_TOP;
-			const float fillBottom = isDecreasing ? WATER_ATLAS_LOW_FILL_BOTTOM : WATER_ATLAS_FILL_BOTTOM;
-			const float fillY = isDecreasing ? gaugeY + WATER_LOW_FILL_OFFSET_Y : gaugeY - 1.0f;
-
 			Direct3D_GetDeviceContext()->PSSetShaderResources(0, 1, &g_waterFillTexture);
-         DrawScreenRectCropUV(innerLeft + waterWidth * 0.5f + WATER_FILL_OFFSET_X, fillY, waterWidth, WATER_GAUGE_HEIGHT,
-               1.0f - waterRate, 1.0f,
-              fillTop, fillBottom,
+			DrawScreenRectCrop(innerLeft + waterWidth * 0.5f, gaugeY - 1.0f, waterWidth, WATER_GAUGE_HEIGHT,
+				waterRate,
 				XMFLOAT4{ 1.0f, 1.0f, 1.0f, 1.0f });
 		}
-	}
-
-	// 水分量に関係なく、2段目の左端形状を常に表示する。
- if (waterRate > 0.0f && g_waterFillTexture)
-	{
-		Direct3D_GetDeviceContext()->PSSetShaderResources(0, 1, &g_waterFillTexture);
-		DrawScreenRectCropUV(innerLeft + WATER_FIXED_LEFT_WIDTH * 0.5f + WATER_FILL_OFFSET_X,
-			gaugeY - 1.0f, WATER_FIXED_LEFT_WIDTH, WATER_GAUGE_HEIGHT,
-			0.0f, WATER_ATLAS_LEFT_CAP_RIGHT,
-			WATER_ATLAS_FILL_TOP, WATER_ATLAS_FILL_BOTTOM,
-			XMFLOAT4{ 1.0f, 1.0f, 1.0f, 1.0f });
 	}
 
 	if (g_waterTexture)
 	{
 		Direct3D_GetDeviceContext()->PSSetShaderResources(0, 1, &g_waterTexture);
-       DrawScreenRectUV(gaugeX, gaugeY, WATER_GAUGE_WIDTH, WATER_GAUGE_HEIGHT,
-			WATER_ATLAS_FRAME_TOP, WATER_ATLAS_FRAME_BOTTOM,
+		DrawScreenRect(gaugeX, gaugeY, WATER_GAUGE_WIDTH, WATER_GAUGE_HEIGHT,
 			XMFLOAT4{ 1.0f, 1.0f, 1.0f, 1.0f });
 	}
 
 	// ゲージ描画で変更したテクスチャを戻す。
 	Direct3D_GetDeviceContext()->PSSetShaderResources(0, 1, &g_playerTexture);
-}
-
-static void DrawScreenRectUV(float x, float y, float width, float height,
-	float texTop, float texBottom, const XMFLOAT4& color)
-{
-	const XMFLOAT2 worldPos = Camera2D_ScreenToWorld(XMFLOAT2{ x, y });
-	const XMFLOAT2 worldRight = Camera2D_ScreenToWorld(XMFLOAT2{ x + width, y });
-	const XMFLOAT2 worldBottom = Camera2D_ScreenToWorld(XMFLOAT2{ x, y + height });
-
-	DrawSpriteCropUV(worldPos,
-		XMFLOAT2{ std::abs(worldRight.x - worldPos.x), std::abs(worldBottom.y - worldPos.y) },
-        color, 0.0f, 1.0f, texTop, texBottom);
 }
 
 static void DrawScreenRect(float x, float y, float width, float height, const XMFLOAT4& color)
@@ -529,18 +482,6 @@ static void DrawScreenRectCrop(float x, float y, float width, float height, floa
 		XMFLOAT2{ std::abs(worldRight.x - worldPos.x), std::abs(worldBottom.y - worldPos.y) },
 		color,
 		texRight);
-}
-
-static void DrawScreenRectCropUV(float x, float y, float width, float height,
-   float texLeft, float texRight, float texTop, float texBottom, const XMFLOAT4& color)
-{
-	const XMFLOAT2 worldPos = Camera2D_ScreenToWorld(XMFLOAT2{ x, y });
-	const XMFLOAT2 worldRight = Camera2D_ScreenToWorld(XMFLOAT2{ x + width, y });
-	const XMFLOAT2 worldBottom = Camera2D_ScreenToWorld(XMFLOAT2{ x, y + height });
-
-	DrawSpriteCropUV(worldPos,
-		XMFLOAT2{ std::abs(worldRight.x - worldPos.x), std::abs(worldBottom.y - worldPos.y) },
-        color, texLeft, texRight, texTop, texBottom);
 }
 
 //*****************************************************************************
