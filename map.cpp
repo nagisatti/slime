@@ -128,6 +128,26 @@ void MapUpdate()
 	{
 		MapSaveCSV("asset\\map\\map.csv");
 	}
+	
+	if (editMode&&Keyboard_IsKeyDownTrigger(KK_N))
+	{
+		AddRow();
+	}
+	
+	if (editMode&&Keyboard_IsKeyDownTrigger(KK_K))
+	{
+		AddColumn();
+	}
+	
+	if (editMode&&Keyboard_IsKeyDownTrigger(KK_U))
+	{
+		RemoveRow();
+	}
+	
+	if (editMode&&Keyboard_IsKeyDownTrigger(KK_J))
+	{
+		RemoveColumn();
+	}
 
 	Mouse_State mouse{};
 	Mouse_GetState(&mouse);
@@ -401,7 +421,7 @@ void MapRebuild()
 {
 	Tile.clear();
 
-	startPos={ -(TILE_SIZE / 2.0f) * 10, ((MapHeight - 1) * TILE_SIZE) / 2.0f };
+	startPos={ -(TILE_SIZE / 2.0f) * 10, (TILE_SIZE / 2.0f) * 5.0f };
 
 	Tile.reserve(MapWidth * MapHeight);
 
@@ -472,7 +492,59 @@ bool MapEditor()
 }
 
 
+void AddRow()
+{
+	if (MapWidth <= 0)
+		return;
 
+	MapChip.push_back(
+		std::vector<int>(MapWidth, 0)
+	);
+
+	MapHeight++;
+
+	MapRebuild();
+}
+void AddColumn()
+{
+	if (MapHeight <= 0)
+		return;
+
+	for (auto& row : MapChip)
+	{
+		row.push_back(0);
+	}
+
+	MapWidth++;
+
+	MapRebuild();
+}
+
+void RemoveRow()
+{
+	if (MapHeight <= 1)
+		return;
+
+	MapChip.pop_back();
+
+	MapHeight--;
+
+	MapRebuild();
+	}
+void RemoveColumn()
+{
+	if (MapWidth <= 1)
+		return;
+
+	for (auto& row : MapChip)
+	{
+		row.pop_back();
+	}
+
+	MapWidth--;
+
+	MapRebuild();
+}
 
 
 
