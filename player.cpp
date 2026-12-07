@@ -155,7 +155,7 @@ void PlayerInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 	//移動
 	TexMetadata metadata;
 	ScratchImage image;
-	HRESULT hr = LoadFromWICFile(L"asset\\texture\\suraimu_02_2.png", WIC_FLAGS_NONE, &metadata, image);
+	HRESULT hr = LoadFromWICFile(L"asset\\texture\\suraimu_02_3.png", WIC_FLAGS_IGNORE_SRGB, &metadata, image);
 	if (SUCCEEDED(hr))
 	{
 		hr = CreateShaderResourceView(Direct3D_GetDevice(), image.GetImages(), image.GetImageCount(), metadata, &g_playerTexture);
@@ -164,7 +164,7 @@ void PlayerInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 	//ジャンプ
 	metadata = {};
 	image.Release();
-	hr = LoadFromWICFile(L"asset\\texture\\jyanputohurikotohensin_02.png", WIC_FLAGS_NONE, &metadata, image);
+	hr = LoadFromWICFile(L"asset\\texture\\jyanputohurikotohensin_02_2.png", WIC_FLAGS_IGNORE_SRGB, &metadata, image);
 	if (SUCCEEDED(hr))
 	{
 		hr = CreateShaderResourceView(Direct3D_GetDevice(), image.GetImages(), image.GetImageCount(), metadata, &g_playerJumpTexture);
