@@ -340,7 +340,12 @@ void Enemy::DogUpdate()
 		collisionScaleX,
 		hitPosition,
 		hitSize,
-		hitTileID))
+		hitTileID) 
+		|| HitTestBody(
+		enemyPosition,
+		enemyScale,
+		hitPosition,
+		hitSize))
 	{
 		if (enemyVelocity.x > 0.0f)
 		{
@@ -374,7 +379,12 @@ void Enemy::DogUpdate()
 		enemyScale,
 		hitPosition,
 		hitSize,
-		hitTileID))
+		hitTileID)
+		|| HitTestBody(
+		enemyPosition,
+		collisionScaleX,
+		hitPosition,
+		hitSize))
 	{
 		// óéâ∫íÜÇ…è∞Ç÷è’ìÀ
 		if (enemyVelocity.y < 0.0f)
@@ -609,11 +619,17 @@ void Enemy::CrowUpdate()
 		// ìÀêiíÜÇÃìñÇΩÇËîªíË
 		// ==============================
 
+
 		if (!m_birdReturning)
 		{
 			XMFLOAT2 hitPosition{};
 			XMFLOAT2 hitSize{};
 			int hitTileID = 0;
+
+			bool hitBody = HitTestBody(
+				nextPosition, GetScale(),
+				hitPosition, hitSize
+			);
 
 			bool hitMap = MapCheckCollision(
 				nextPosition,
@@ -623,7 +639,7 @@ void Enemy::CrowUpdate()
 				hitTileID
 			);
 
-			if (hitMap)
+			if (hitMap || hitBody)
 			{
 				// ìÀêiÇíÜífÇµÇƒãAä“èÛë‘Ç÷
 				m_birdReturning = true;
