@@ -95,6 +95,7 @@ private:
 	XMFLOAT2 m_birdAttackTargetPos{ 0.0f, 0.0f };
 	bool m_birdReturning = false;
 	float m_birdAttackCooldown = 0.0f;
+	float m_dirdAtkBeforeColldown = 0.0f;
 
 	//タイプ別アップデート
 	void DogUpdate();
