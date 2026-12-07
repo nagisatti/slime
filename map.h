@@ -80,6 +80,10 @@ void MapRebuild();
 bool MouseToMap(const XMFLOAT2& worldPos, int& mx, int& my);
 bool MapEditor();
 
+void AddRow();
+void AddColumn();
+void RemoveRow();
+void RemoveColumn();
 
 bool MapSaveCSV(const char* filename);
 bool LoadMapCSV(const char* filename);

@@ -17,6 +17,8 @@ struct Sprite2D
 //プロトタイプ宣言
 void DrawSprite(XMFLOAT2 pos, XMFLOAT2 size, XMFLOAT4 col);
 void DrawSpriteCrop(XMFLOAT2 pos, XMFLOAT2 size, XMFLOAT4 col, float texRight);
+void DrawSpriteCropUV(XMFLOAT2 pos, XMFLOAT2 size, XMFLOAT4 col,
+ float texLeft, float texRight, float texTop, float texBottom);
 void DrawSpriteEx(XMFLOAT2 pos, XMFLOAT2 size, XMFLOAT4 col, int bno, int wc, int hc);
 void InitializeSprite();	//スプライト初期化
 void FinalizeSprite();	//スプライト終了
