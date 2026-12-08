@@ -22,7 +22,7 @@
 //以下の定数には仕様書通りの数値を入れています（後ほど変更する可能性大）
 //--------------------サイズ--------------------
 static constexpr XMFLOAT2 PLAYER_BASE_SIZE{ 1.0f, 1.0f };
-static constexpr XMFLOAT2 PLAYER_SCALE{ 1.0f, 1.0f };//大きさの倍率
+static constexpr XMFLOAT2 PLAYER_SCALE{ 1.5f, 1.5f };//大きさの倍率
 
 //--------------------移動--------------------
 static constexpr float PLAYER_SPEED_MAX{ 1.5f };//プレイヤー移動の最大速度

@@ -119,6 +119,46 @@ void DrawSpriteCrop(XMFLOAT2 pos, XMFLOAT2 size, XMFLOAT4 col, float texRight)
 	g_pContext->Draw(4, 0);
 }
 
+void DrawSpriteCropUV(XMFLOAT2 pos, XMFLOAT2 size, XMFLOAT4 col,
+  float texLeft, float texRight, float texTop, float texBottom)
+{
+	g_pDevice = Direct3D_GetDevice();
+	g_pContext = Direct3D_GetDeviceContext();
+
+  texLeft = (std::clamp)(texLeft, 0.0f, 1.0f);
+	texRight = (std::clamp)(texRight, texLeft, 1.0f);
+	texTop = (std::clamp)(texTop, 0.0f, 1.0f);
+	texBottom = (std::clamp)(texBottom, texTop, 1.0f);
+
+	D3D11_MAPPED_SUBRESOURCE msr;
+	g_pContext->Map(g_pVertexBuffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &msr);
+	Vertex3D* v = (Vertex3D*)msr.pData;
+
+	const float hw = size.x * 0.5f;
+	const float hh = size.y * 0.5f;
+
+	v[0].position = { pos.x - hw, pos.y + hh, 0.0f };
+	v[0].color = col;
+   v[0].texCoord = { texLeft, texTop };
+	v[1].position = { pos.x + hw, pos.y + hh, 0.0f };
+	v[1].color = col;
+	v[1].texCoord = { texRight, texTop };
+	v[2].position = { pos.x - hw, pos.y - hh, 0.0f };
+	v[2].color = col;
+    v[2].texCoord = { texLeft, texBottom };
+	v[3].position = { pos.x + hw, pos.y - hh, 0.0f };
+	v[3].color = col;
+	v[3].texCoord = { texRight, texBottom };
+
+	g_pContext->Unmap(g_pVertexBuffer, 0);
+
+	UINT stride = sizeof(Vertex3D);
+	UINT offset = 0;
+	g_pContext->IASetVertexBuffers(0, 1, &g_pVertexBuffer, &stride, &offset);
+	g_pContext->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
+	g_pContext->Draw(4, 0);
+}
+
 void	DrawSpriteEx(XMFLOAT2 pos, XMFLOAT2 size, XMFLOAT4 col, int bno, int wc, int hc)
 {
 

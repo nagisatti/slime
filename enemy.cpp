@@ -2,7 +2,7 @@
 *  ・enemy.cpp
 *    エネミーの種類別の動き・状態。
 *
-*    作成者 佐藤  変更日 2026/11/30
+*    作成者 佐藤  変更日 2026/12/07
 *    更新者 なし  変更日 2026/00/00
 *
 *
@@ -72,6 +72,7 @@ void EnemyInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 	assert(g_Texture);//読み込み失敗時にダイアログを表示
 	
 	// エネミー作成
+	CreateEnemy(XMFLOAT2{ 4.0f, 6.0f }, CROW);
 	CreateEnemy(XMFLOAT2{ -4.0f, 2.0f }, DOG);
 	CreateEnemy(XMFLOAT2{ 58.0f, 5.0f }, CROW);
 	CreateEnemy(XMFLOAT2{ 58.0f, -2.0f }, DOG);
@@ -529,147 +530,157 @@ void Enemy::CrowUpdate()
 
 	case MOVE:
 	{
-		// ==============================
-		// 目的地決定
-		// ==============================
-
-		XMFLOAT2 destination;
-
-		if (!m_birdReturning)
+		if (m_dirdAtkBeforeColldown >= 60)
 		{
-			destination = m_birdAttackTargetPos;
-		}
-		else
-		{
-			destination = m_birdAttackStartPos;
-		}
 
+			// ==============================
+			// 目的地決定
+			// ==============================
 
-		// ==============================
-		// 目的地への距離
-		// ==============================
+			XMFLOAT2 destination;
 
-		float distanceX = destination.x - enemyPosition.x;
-
-		float distanceY = destination.y - enemyPosition.y;
-
-		float distance = sqrtf(
-			distanceX * distanceX +
-			distanceY * distanceY);
-
-
-		// ==============================
-		// 目的地に到着
-		// ==============================
-
-		if (distance <= BIRD_RETURN_DISTANCE)
-		{
-			// 突進先に到着した
 			if (!m_birdReturning)
 			{
-				m_birdReturning = true;
+				destination = m_birdAttackTargetPos;
 			}
-
-			// 突進開始地点に戻った
 			else
 			{
-				SetPos(m_birdAttackStartPos);
-
-				m_birdReturning = false;
-
-				m_birdAttackCooldown = BIRD_ATTACK_COOLDOWN;
-
-				SetState(IDLE);
+				destination = m_birdAttackStartPos;
 			}
 
-			break;
-		}
+
+			// ==============================
+			// 目的地への距離
+			// ==============================
+
+			float distanceX = destination.x - enemyPosition.x;
+
+			float distanceY = destination.y - enemyPosition.y;
+
+			float distance = sqrtf(
+				distanceX * distanceX +
+				distanceY * distanceY);
 
 
-		// ==============================
-		// 目的地への方向
-		// ==============================
+			// ==============================
+			// 目的地に到着
+			// ==============================
 
-		XMFLOAT2 moveDirection
-		{
-			distanceX / distance,
-			distanceY / distance
-		};
-
-
-		// ==============================
-		// 次の位置
-		// ==============================
-
-		XMFLOAT2 nextPosition
-		{
-			enemyPosition.x +
-			moveDirection.x *
-			BIRD_ATTACK_SPEED *
-			FRAME_TIME,
-
-			enemyPosition.y +
-			moveDirection.y *
-			BIRD_ATTACK_SPEED *
-			FRAME_TIME
-		};
-
-
-		// ==============================
-		// 突進中の当たり判定
-		// ==============================
-
-
-		if (!m_birdReturning)
-		{
-			XMFLOAT2 hitPosition{};
-			XMFLOAT2 hitSize{};
-			int hitTileID = 0;
-
-			bool hitBody = HitTestBody(
-				nextPosition, GetScale(),
-				hitPosition, hitSize
-			);
-
-			bool hitMap = MapCheckCollision(
-				nextPosition,
-				GetScale(),
-				hitPosition,
-				hitSize,
-				hitTileID
-			);
-
-			if (hitMap || hitBody)
+			if (distance <= BIRD_RETURN_DISTANCE)
 			{
-				// 突進を中断して帰還状態へ
-				m_birdReturning = true;
+				// 突進先に到着した
+				if (!m_birdReturning)
+				{
+					m_birdReturning = true;
+				}
+
+				// 突進開始地点に戻った
+				else
+				{
+					SetPos(m_birdAttackStartPos);
+
+					m_birdReturning = false;
+
+					m_birdAttackCooldown = BIRD_ATTACK_COOLDOWN;
+
+					m_dirdAtkBeforeColldown = 0.0f;
+
+					SetState(IDLE);
+				}
 
 				break;
 			}
+
+
+			// ==============================
+			// 目的地への方向
+			// ==============================
+
+			XMFLOAT2 moveDirection
+			{
+				distanceX / distance,
+				distanceY / distance
+			};
+
+
+			// ==============================
+			// 次の位置
+			// ==============================
+
+			XMFLOAT2 nextPosition
+			{
+				enemyPosition.x +
+				moveDirection.x *
+				BIRD_ATTACK_SPEED *
+				FRAME_TIME,
+
+				enemyPosition.y +
+				moveDirection.y *
+				BIRD_ATTACK_SPEED *
+				FRAME_TIME
+			};
+
+
+			// ==============================
+			// 突進中の当たり判定
+			// ==============================
+
+
+			if (!m_birdReturning)
+			{
+				XMFLOAT2 hitPosition{};
+				XMFLOAT2 hitSize{};
+				int hitTileID = 0;
+
+				bool hitBody = HitTestBody(
+					nextPosition, GetScale(),
+					hitPosition, hitSize
+				);
+
+				bool hitMap = MapCheckCollision(
+					nextPosition,
+					GetScale(),
+					hitPosition,
+					hitSize,
+					hitTileID
+				);
+
+				if (hitMap || hitBody)
+				{
+					// 突進を中断して帰還状態へ
+					m_birdReturning = true;
+
+					break;
+				}
+			}
+
+
+			// ==============================
+			// 向き
+			// ==============================
+
+			if (moveDirection.x > 0.0f)
+			{
+				SetDirection(1.0f);
+			}
+			else if (moveDirection.x < 0.0f)
+			{
+				SetDirection(-1.0f);
+			}
+
+
+			// ==============================
+			// 移動
+			// ==============================
+
+			SetPos(nextPosition);
+
+			break;
 		}
-
-
-		// ==============================
-		// 向き
-		// ==============================
-
-		if (moveDirection.x > 0.0f)
+		else
 		{
-			SetDirection(1.0f);
+			m_dirdAtkBeforeColldown++;
 		}
-		else if (moveDirection.x < 0.0f)
-		{
-			SetDirection(-1.0f);
-		}
-
-
-		// ==============================
-		// 移動
-		// ==============================
-
-		SetPos(nextPosition);
-
-		break;
 	}
 	}
 }
