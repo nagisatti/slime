@@ -35,7 +35,7 @@ enum TILESET
 	DIRT,
 	STONE,
 	WATER,
-
+	BREAK_CEILING,
 
 
 	GOAL,
@@ -55,6 +55,18 @@ public:
 	XMFLOAT4 col;
 	int txt;
 
+};
+
+class FALL_BLOCK
+{
+public:
+	XMFLOAT2 pos;
+	XMFLOAT2 size;
+	float velocityY;
+	int tileID;
+	bool use;
+	bool damage;
+	bool contactTrigger;
 };
 
 //*****************************************************************************
@@ -89,4 +101,13 @@ bool MapSaveCSV(const char* filename);
 bool LoadMapCSV(const char* filename);
 
 const std::vector<TILE>& GetTiles();
+
+
+void BreakCeilingUpdate();
+void BreakCeilingDraw();
+
+bool CheckFallBlockDamage(
+	const DirectX::XMFLOAT2& playerPos,
+	const DirectX::XMFLOAT2& playerSize);
+
 #endif // !MAP_H#pragma once
