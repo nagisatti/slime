@@ -3,7 +3,7 @@
 *    プレイヤーの動きや状態を書いてる
 *
 *    作成者 大塚  変更日 2026/12/04
-*    更新者 三代川  変更日 2026/12/03
+*    更新者 三代川  変更日 2026/12/08
 *    更新者 アキ  変更日 2026/12/03
 *
 *
@@ -140,7 +140,7 @@ void PlayerInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 	//移動
 	TexMetadata metadata;
 	ScratchImage image;
-	HRESULT hr = LoadFromWICFile(L"asset\\texture\\suraimu_02_3.png", WIC_FLAGS_IGNORE_SRGB, &metadata, image);
+	HRESULT hr = LoadFromWICFile(L"asset\\texture\\slimeMove.png", WIC_FLAGS_IGNORE_SRGB, &metadata, image);
 	if (SUCCEEDED(hr))
 	{
 		hr = CreateShaderResourceView(Direct3D_GetDevice(), image.GetImages(), image.GetImageCount(), metadata, &g_playerTexture);
@@ -593,9 +593,9 @@ static void PlayerMove(Player& player)
 	int frame = player.GetTexFrame();
 	frame++;
 
-	if (frame > 2)
+	if (frame > 7)
 	{
-		frame = 2;
+		frame = 7;
 	}
 
 	player.SetTexFrame(frame);
