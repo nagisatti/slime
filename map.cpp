@@ -78,6 +78,12 @@ const float BREAK_CEILING_MAX_SPEED = 0.1f;// 最大落下速度
 const float BREAK_CEILING_DAMAGE = 10.0f;// プレイヤーに与えるダメージ
 
 //*****************************************************************************
+// 関数初期化
+//*****************************************************************************
+// プレイヤー感知
+bool PlayerSensing(XMFLOAT2 playerPos, XMFLOAT2 blockPos);
+
+//*****************************************************************************
 // 初期化
 //*****************************************************************************
 void MapInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
@@ -646,6 +652,44 @@ bool MapSaveCSV(const char* filename)
 	return file.good();
 }
 
+// プレイヤー感知
+bool PlayerSensing(XMFLOAT2 playerPos, XMFLOAT2 blockPos)
+{
+	// プレイヤーとの距離
+	float distanceX = fabsf(playerPos.x - blockPos.x);
+
+	// プレイヤーがブロックより下なら正になる
+	float distanceY = blockPos.y - playerPos.y;
+
+	
+	// 横方向の範囲外
+	if ((distanceX > BREAK_CEILING_RANGE_X))
+	{
+		return false;
+	}
+
+	// プレイヤーがブロックより上にいる
+	if (distanceY < 0.0f)
+	{
+		return false;
+	}
+
+	// 下方向の検知距離より遠い
+	if (distanceY > BREAK_CEILING_RANGE_Y)
+	{
+		return false;
+	}
+	
+
+	//if ((distanceX > BREAK_CEILING_RANGE_X) ||// 横方向の範囲外
+	//	(distanceY < 0.0f) ||// プレイヤーがブロックより上にいる
+	//	(distanceY > BREAK_CEILING_RANGE_Y))// 下方向の検知距離より遠い
+	//{
+	//	return true;
+	//}
+
+	return true;// 全て該当しないなら感知範囲内
+};
 
 void BreakCeilingUpdate()
 {
@@ -693,33 +737,8 @@ void BreakCeilingUpdate()
 					startPos.y - y * TILE_SIZE
 				};
 
-				// プレイヤーとの距離
-				float distanceX =
-					fabsf(
-						playerPosition.x -
-						blockPosition.x);
 
-				// プレイヤーがブロックより下なら正になる
-				float distanceY =
-					blockPosition.y -
-					playerPosition.y;
-
-				// 横方向の範囲外
-				if (distanceX >
-					BREAK_CEILING_RANGE_X)
-				{
-					continue;
-				}
-
-				// プレイヤーがブロックより上にいる
-				if (distanceY < 0.0f)
-				{
-					continue;
-				}
-
-				// 下方向の検知距離より遠い
-				if (distanceY >
-					BREAK_CEILING_RANGE_Y)
+				if (!PlayerSensing(playerPosition, blockPosition))
 				{
 					continue;
 				}
