@@ -49,6 +49,10 @@ static constexpr XMFLOAT4 COLOR_WATER_GAUGE{ 0.62f, 0.88f, 0.92f, 1.0f };
 static constexpr float STICK_DEDZONE{ 0.2f };//スティック入力の最小範囲（これ以上小さい数値は0.0fとみなす）
 static constexpr float PLAYER_DEAD_LINE{ -5.0f };//プレイヤーが死亡判定をくらうY座標
 
+static constexpr int MOVE_FRAME_MAX{ 7 };//移動テクスチャの上限
+static constexpr int JUMP_FRAME_MAX{ 2 };//ジャンプテクスチャの上限
+static constexpr int DASH_FRAME_MAX{ 6 };//ダッシュテクスチャの上限
+
 struct TestBlock
 {
 	XMFLOAT2 pos;//中心サイズ
@@ -311,23 +315,14 @@ void PlayerDraw()
 
 	Direct3D_GetDeviceContext()->PSSetShaderResources(0, 1, &g_playerTexture);
 
-	if (player.GetState() != Player::WATERMOVE && player.GetState() != Player::JUMP)
+	if (player.GetState() != Player::WATERMOVE && player.GetState() != Player::JUMP && player.GetState() != Player::DASH)
 	{
-		float angle = GetInputX();
-
-		if (angle == 0.0f)
-		{
-			angle = g_atAngle;
-		}
-
 		XMFLOAT2 drawSize{
-			player.GetSize().x * angle,
+			player.GetSize().x * player.GetDirection(),
 			-player.GetSize().y
 		};
 
-		DrawSpriteEx(player.GetPos(), drawSize,COLOR_PLAYER, player.GetTexFrame(), 3, 3);
-
-		g_atAngle = angle;
+		DrawSpriteEx(player.GetPos(), drawSize,COLOR_PLAYER, player.GetTexFrame(), 3, 3, 1020.0f, 1020.0f);
 	}
 
 
@@ -340,17 +335,17 @@ void PlayerDraw()
 		);
 	}
 
-	if (player.GetState() == Player::JUMP)
+	if (player.GetState() == Player::JUMP ||player.GetState() == Player::DASH)
 	{
-
 		XMFLOAT2 drawSize{
-			player.GetSize().x,
+			player.GetSize().x * player.GetDirection(),
 			-player.GetSize().y
 		};
-		Direct3D_GetDeviceContext()->PSSetShaderResources(0, 1, &g_playerJumpTexture);
-		DrawSpriteEx(player.GetPos(), drawSize, COLOR_PLAYER, player.GetTexFrame(), 4, 4);
-	}
 
+		Direct3D_GetDeviceContext()->PSSetShaderResources(0, 1, &g_playerJumpTexture);
+		DrawSpriteEx(player.GetPos(), drawSize, COLOR_PLAYER, player.GetTexFrame(), 4, 4, 1024.0f, 1024.0f);
+	}
+	
 	DrawWaterGauge(player);
 
 }
@@ -508,7 +503,18 @@ static void PlayerIdle(Player& player)
 
 	player.SetVelocity(velocity);
 
-	player.SetTexFrame(0);
+	//今のコマ番号を取り出す
+	int frame = player.GetTexFrame();
+	frame--;
+
+	if (frame < 0)
+	{
+		frame = 0;
+	}
+
+	player.SetTexFrame(frame);
+
+	//player.SetTexFrame(0);
 
 	XMFLOAT2 direction{ 0.0f, 0.0f };
 
@@ -593,9 +599,9 @@ static void PlayerMove(Player& player)
 	int frame = player.GetTexFrame();
 	frame++;
 
-	if (frame > 7)
+	if (frame > MOVE_FRAME_MAX)
 	{
-		frame = 7;
+		frame = MOVE_FRAME_MAX;
 	}
 
 	player.SetTexFrame(frame);
@@ -620,9 +626,9 @@ static void PlayerJump(Player& player)
 	int frame = player.GetTexFrame();
 	frame++;
 
-	if (frame > 2)
+	if (frame > JUMP_FRAME_MAX)
 	{
-		frame = 2;
+		frame = JUMP_FRAME_MAX;
 	}
 	player.SetTexFrame(frame);
 }
@@ -634,6 +640,16 @@ static void PlayerDash(Player& player)
 {
 	//向いている方向にダッシュする（ダッシュ中は落ちない）
 	player.SetVelocity(XMFLOAT2{ PLAYER_DASH_SPEED * player.GetDirection(), 0.0f });
+
+	int frame = player.GetTexFrame();
+	frame++;
+
+	if (frame > DASH_FRAME_MAX)
+	{
+		frame = DASH_FRAME_MAX;
+	}
+
+	player.SetTexFrame(frame);
 
 	//経過時間を１フレーム分増やす
 	player.SetDashTimer(player.GetDashTimer() + FRAME_TIME);
@@ -668,6 +684,7 @@ static void StartJump(Player& player)
 	player.SetVelocity(velocity);
 	player.SetIsGround(false);
 	player.SetState(Player::JUMP);
+	player.SetTexFrame(0);
 }
 
 //*****************************************************************************
@@ -791,6 +808,7 @@ static void StartDash(Player& player)
 	//経過時間を０に戻す
 	player.SetDashTimer(0.0f);
 	player.SetState(Player::DASH);
+	player.SetTexFrame(4);
 }
 
 //*****************************************************************************
