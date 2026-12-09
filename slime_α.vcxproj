@@ -145,6 +145,7 @@
     <ClCompile Include="GameOver.cpp" />
     <ClCompile Include="item.cpp" />
     <ClCompile Include="keyboard.cpp" />
+    <ClCompile Include="lighting.cpp" />
     <ClCompile Include="main.cpp" />
     <ClCompile Include="Manager.cpp" />
     <ClCompile Include="map.cpp" />
@@ -174,6 +175,7 @@
     <ClInclude Include="GameOver.h" />
     <ClInclude Include="item.h" />
     <ClInclude Include="keyboard.h" />
+    <ClInclude Include="lighting.h" />
     <ClInclude Include="Manager.h" />
     <ClInclude Include="map.h" />
     <ClInclude Include="model.h" />
@@ -186,11 +188,16 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="asset\map\map.csv" />
+    <None Include="asset\map\maptest.csv" />
     <None Include="DirectXTex.inl" />
     <None Include="shader_pixel_2d.cso" />
     <None Include="shader_vertex_2d.cso" />
   </ItemGroup>
   <ItemGroup>
+    <FxCompile Include="darkness_pixshader.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.0</ShaderModel>
+    </FxCompile>
     <FxCompile Include="shader_pixel_2d.hlsl" />
     <FxCompile Include="shader_vertex_2d.hlsl">
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Vertex</ShaderType>

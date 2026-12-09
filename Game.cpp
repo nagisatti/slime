@@ -15,6 +15,7 @@
 #include "enemy.h"
 #include "item.h"
 #include "background.h"
+#include "lighting.h"
 
 static LIGHTOBJECT GlobalLight;
 
@@ -23,6 +24,8 @@ void Game_Initialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 {
 
 	Camera2D_Initialize();   //2Dカメラの初期化
+	LightingInitialize(pDevice);   
+
 	MapInitialize(pDevice, pContext);
 	PlayerInitialize(pDevice, pContext);
 	EnemyInitialize(pDevice, pContext);
@@ -63,6 +66,7 @@ void Game_Finalize()
 	BackGroundFinalize();
 	//UnloadAudio(g_BgmID);//サウンドの開放
 	Camera2D_Finalize();
+	LightingFinalize();
 }
 
 void Game_Update()
@@ -85,6 +89,7 @@ void Game_Update()
 	ItemUpdate();
 	// �v���C���[��ǂ�������J����(�v���C���[�̍X�V���I������u��v�ɌĂ�)
 	EnemyUpdate();
+	LightingUpdate();
 }
 
 void Game_Draw()
@@ -99,8 +104,8 @@ void Game_Draw()
 	Shader_Begin();        //シェーダーを有効にする
 	BackGroundDraw();
 	MapDraw();
-	PlayerDraw();          //プレイヤーを一番手前にする（敵に隠れないようにするのであれば）
-	EnemyDraw();
 	ItemDraw();
-
+	EnemyDraw();
+	PlayerDraw();          //プレイヤーを一番手前にする（敵に隠れないようにするのであれば）
+	LightingDraw();
 }
