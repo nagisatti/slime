@@ -159,7 +159,7 @@ void DrawSpriteCropUV(XMFLOAT2 pos, XMFLOAT2 size, XMFLOAT4 col,
 	g_pContext->Draw(4, 0);
 }
 
-void	DrawSpriteEx(XMFLOAT2 pos, XMFLOAT2 size, XMFLOAT4 col, int bno, int wc, int hc)
+void	DrawSpriteEx(XMFLOAT2 pos, XMFLOAT2 size, XMFLOAT4 col, int bno, int wc, int hc, float texW, float texH)
 {
 
 	g_pDevice = Direct3D_GetDevice();
@@ -178,6 +178,21 @@ void	DrawSpriteEx(XMFLOAT2 pos, XMFLOAT2 size, XMFLOAT4 col, int bno, int wc, in
 	//bnoの左上のテクスチャ座標を計算
 	float x = (bno % wc) * w;
 	float y = (bno / wc) * h;
+
+	//画像の大きさが渡されたときだけ、隣のコマのにじみ対策をする
+	//（ 0 のまま＝渡されていないときは何もしない）
+	if (texW > 0.0f && texH > 0.0f)
+	{
+		const float INSET_PIXEL_X = 0.0f;
+		const float INSET_PIXEL_Y = 2.0f;   // 線が残るなら 3.0f に
+
+		float insetU = INSET_PIXEL_X / texW;   // ピクセル → UV に変換
+		float insetV = INSET_PIXEL_Y / texH;
+		x += insetU;            // 左端を右へ（今は 0 なので動かない）
+		y += insetV;            // 上端を下へ
+		w -= insetU * 2.0f;     // 幅（今は変わらない）
+		h -= insetV * 2.0f;     // 高さを上下の分だけ狭める
+	}
 
 	// 指定の位置に指定のサイズ、色の四角形を描画する /////////テクスチャ追加
 	v[0].position = { pos.x - (size.x / 2), pos.y - (size.y / 2), 0.0f };
