@@ -101,6 +101,8 @@ private:
 
 	int m_texFrame{ 0 };//テクスチャ用の変数
 
+	float m_trailTimer = 0.0f;//跡を出してからの経過時間
+
 
 
 	// 移動
@@ -130,6 +132,7 @@ public:
 	XMFLOAT2 GetStretchTip() const { return m_stretchTip; }
 	int GetTexFrame() const { return m_texFrame; }
 	XMFLOAT2 GetStretchDirection() const{ return m_stretchDirection; }
+	float GetTrailTimer() const { return m_trailTimer; }
 
 	XMFLOAT2 GetSize() const {
       const float waterRate = m_maxWater > 0.0f
@@ -159,7 +162,7 @@ public:
 	void SetStretchTip(const XMFLOAT2& pos) { m_stretchTip = pos; }
 	void SetTexFrame(const int texFrame) { m_texFrame = texFrame; }
 	void SetStretchDirection(const XMFLOAT2& direction){ m_stretchDirection = direction; }
-
+	void SetTrailTimer(float timer) { m_trailTimer = timer; }
 };
 
 //*****************************************************************************
