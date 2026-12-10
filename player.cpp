@@ -49,9 +49,27 @@ static constexpr XMFLOAT4 COLOR_WATER_GAUGE{ 0.62f, 0.88f, 0.92f, 1.0f };
 static constexpr float STICK_DEDZONE{ 0.2f };//スティック入力の最小範囲（これ以上小さい数値は0.0fとみなす）
 static constexpr float PLAYER_DEAD_LINE{ -5.0f };//プレイヤーが死亡判定をくらうY座標
 
+//--------------------テクスチャのコマ数上限--------------------
 static constexpr int MOVE_FRAME_MAX{ 7 };//移動テクスチャの上限
 static constexpr int JUMP_FRAME_MAX{ 2 };//ジャンプテクスチャの上限
 static constexpr int DASH_FRAME_MAX{ 6 };//ダッシュテクスチャの上限
+//--------------------跡関係--------------------
+static constexpr int TRAIL_MAX{ 32 };//同時に出せる量
+static constexpr float TRAIL_INTERVAL{ 2.0f };//何秒ごとに跡を残すのか
+static constexpr float TRAIL_LIFE{ 1.5f };//跡が消えるまでの時間
+static constexpr int TRAIL_FRAME{ 3 };//コマ数
+
+struct Trail
+{
+	bool used;//使っているか
+	XMFLOAT2 pos;//跡を出した位置
+	float direction;//向き
+	float life;//消えるまでの残り時間
+};
+
+static Trail g_trails[TRAIL_MAX] = {};//跡を入れておく配列
+static ID3D11ShaderResourceView* g_effectTexture = nullptr;
+
 
 struct TestBlock
 {
@@ -125,6 +143,11 @@ static void DrawScreenRectCrop(float x, float y, float width, float height, floa
 static float LimitStretchLength(Player& player, float nextLength);
 static void DrawStretchBody(const XMFLOAT2& start,const XMFLOAT2& tip,const XMFLOAT2& size);
 
+//--------------------跡の関数--------------------
+static void SpaenTrail(const XMFLOAT2& pos, float direction);
+static void UpdateTrails();
+static void DrawTrails(const XMFLOAT2& size);
+
 #pragma endregion
 
 //*****************************************************************************
@@ -141,10 +164,15 @@ void PlayerInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 	// 水分量の初期化
 	g_player->SetWater(100.0f);
 
+	for (int i = 0; i < TRAIL_MAX; i++)
+	{
+		g_trails[i].used = false;
+	}
+
 	//移動
 	TexMetadata metadata;
 	ScratchImage image;
-	HRESULT hr = LoadFromWICFile(L"asset\\texture\\slimeMove.png", WIC_FLAGS_IGNORE_SRGB, &metadata, image);
+	HRESULT hr = LoadFromWICFile(L"asset\\texture\\slimeMove_02.png", WIC_FLAGS_IGNORE_SRGB, &metadata, image);
 	if (SUCCEEDED(hr))
 	{
 		hr = CreateShaderResourceView(Direct3D_GetDevice(), image.GetImages(), image.GetImageCount(), metadata, &g_playerTexture);
@@ -157,6 +185,15 @@ void PlayerInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 	if (SUCCEEDED(hr))
 	{
 		hr = CreateShaderResourceView(Direct3D_GetDevice(), image.GetImages(), image.GetImageCount(), metadata, &g_playerJumpTexture);
+	}
+
+	//跡
+	metadata = {};
+	image.Release();
+	hr = LoadFromWICFile(L"asset\\texture\\suraimu_02_3.png", WIC_FLAGS_IGNORE_SRGB, &metadata, image);
+	if (SUCCEEDED(hr))
+	{
+		hr = CreateShaderResourceView(Direct3D_GetDevice(), image.GetImages(), image.GetImageCount(), metadata, &g_effectTexture);
 	}
 
 
@@ -201,6 +238,7 @@ void PlayerFinalize()
 	//テクスチャの開放
 	SAFE_RELEASE(g_playerTexture);
 	SAFE_RELEASE(g_playerJumpTexture);
+	SAFE_RELEASE(g_effectTexture);
 	SAFE_RELEASE(g_waterTexture);
 	SAFE_RELEASE(g_waterFillTexture);
 	SAFE_RELEASE(g_stretchTexture);
@@ -284,6 +322,8 @@ void PlayerUpdate()
 		player.SetState(Player::DEAD);
 	}
 
+	UpdateTrails();
+
 }
 
 //*****************************************************************************
@@ -296,6 +336,7 @@ void PlayerDraw()
 
 	const Player& player = *g_player;
 
+	DrawTrails({ player.GetSize().x / 2, player.GetSize().y / 2});
 	//テクスチャ
 	Direct3D_GetDeviceContext()->PSSetShaderResources(0, 1, &g_playerTexture);
 	SetBlendState(BLENDSTATE_ALFA);
@@ -322,7 +363,7 @@ void PlayerDraw()
 			-player.GetSize().y
 		};
 
-		DrawSpriteEx(player.GetPos(), drawSize,COLOR_PLAYER, player.GetTexFrame(), 3, 3, 1020.0f, 1020.0f);
+		DrawSpriteEx(player.GetPos(), drawSize,COLOR_PLAYER, player.GetTexFrame(), 3, 3);
 	}
 
 
@@ -595,6 +636,19 @@ static void PlayerMove(Player& player)
 
 	//スティックが倒れた方向に進む
 	ApplyMoveInput(player);
+
+	float time = player.GetTrailTimer() + FRAME_TIME;//経過時間を足す
+	if (time >= TRAIL_INTERVAL)
+	{
+		XMFLOAT2 pos = player.GetPos();
+
+		pos.y += player.GetPos().y / 1.3f;
+		//今の位置に跡を出す
+		SpaenTrail(pos, player.GetDirection());
+		time = 0.0f;
+	}
+
+	player.SetTrailTimer(time);
 
 	int frame = player.GetTexFrame();
 	frame++;
@@ -1251,6 +1305,72 @@ static void UpdateStretchTip(Player& player, const XMFLOAT2& direction)
 	const float length = player.GetCurLength();
 
 	player.SetStretchTip(XMFLOAT2{ start.x + direction.x * length,start.y + direction.y * length });
+}
+
+//*****************************************************************************
+// 跡を出す関数
+//*****************************************************************************
+static void SpaenTrail(const XMFLOAT2& pos, float direction)
+{
+	for (int i = 0; i < TRAIL_MAX; i++)
+	{
+		//空いている枠が見つかった
+		if (!g_trails[i].used)
+		{
+			g_trails[i].used = true;
+			g_trails[i].pos = pos;
+			g_trails[i].direction = direction;
+			g_trails[i].life = TRAIL_LIFE;
+
+			return;
+		}
+	}
+}
+
+//*****************************************************************************
+// 跡の更新
+//*****************************************************************************
+static void UpdateTrails()
+{
+	for (int i = 0; i < TRAIL_MAX; i++)
+	{
+		//使っていない枠は飛ばす
+		if (!g_trails[i].used)
+		{
+			continue;
+		}
+
+		//1フレーム分の体力を減らす
+		g_trails[i].life -= FRAME_TIME;
+
+		if (g_trails[i].life <= 0.0f)
+		{
+			g_trails[i].used = false;
+		}
+	}
+}
+
+//*****************************************************************************
+// 跡の描画
+//*****************************************************************************
+static void DrawTrails(const XMFLOAT2& size)
+{
+	Direct3D_GetDeviceContext()->PSSetShaderResources(0, 1, &g_effectTexture);
+
+	for (int i = 0; i < TRAIL_MAX; i++)
+	{
+		if (!g_trails[i].used)
+		{
+			continue;
+		}
+
+		//残り時間の割合を透明度にする
+		float alpha = g_trails[i].life / TRAIL_LIFE;
+
+		XMFLOAT2 drawSize{ size.x * g_trails[i].direction, -size.y };
+
+		DrawSpriteEx(g_trails[i].pos, drawSize, XMFLOAT4(1, 1, 1, alpha), TRAIL_FRAME, 3, 3, 1020.0f, 1020.0f);
+	}
 }
 
 //*****************************************************************************
