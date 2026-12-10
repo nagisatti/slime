@@ -2,9 +2,8 @@
 *  ・map.cpp
 *
 *
-*    作成者 アキ  変更日 2026/11/23
-*			アキ  変更日 2026/12/03
-*
+*    作成者 アキ  変更日 2026/12/09
+*			
 //======================================================================================*/
 
 //*****************************************************************************
@@ -139,108 +138,99 @@ void MapUpdate()
 		BreakCeilingUpdate();
 	}
 
-	if (Keyboard_IsKeyDownTrigger(KK_I))
-	{
-		editMode = !editMode;
-	}
-	if (!editMode)
-	{
-		showPreview = false;
+	/*	エディタ－操作*/ {
+		if (Keyboard_IsKeyDownTrigger(KK_I))
+		{
+			editMode = !editMode;
+		}
+		if (!editMode)
+		{
+			showPreview = false;
+			Mouse_State mouse{};
+			Mouse_GetState(&mouse);
+			prvL = mouse.leftButton;
+			prvR = mouse.rightButton;
+			return;
+		}
+		if (Keyboard_IsKeyDownTrigger(KK_R))
+		{
+			MapReload();
+		}
+		if (editMode && Keyboard_IsKeyDownTrigger(KK_Z))
+		{
+			MapSaveCSV("asset\\map\\map.csv");
+		}
+		if (editMode && Keyboard_IsKeyDownTrigger(KK_N))
+		{
+			AddRow();
+		}
+		if (editMode && Keyboard_IsKeyDownTrigger(KK_K))
+		{
+			AddColumn();
+		}
+		if (editMode && Keyboard_IsKeyDownTrigger(KK_U))
+		{
+			RemoveRow();
+		}
+		if (editMode && Keyboard_IsKeyDownTrigger(KK_J))
+		{
+			RemoveColumn();
+		}
+
 		Mouse_State mouse{};
 		Mouse_GetState(&mouse);
+		int mouseScroll = mouse.scrollWheelValue - prvScroll;
+		int steps = mouseScroll / WHEEL_DELTA;
+		if (mouseScroll != 0)
+		{
+			if (steps > 0)
+			{
+				currentTile--;
+			}
+			else if (steps < 0)
+			{
+				currentTile++;
+			}
+			if (currentTile > MAX_TILE)
+			{
+				currentTile = 1;
+			}
+			if (currentTile < 1)
+			{
+				currentTile = MAX_TILE;
+			}
+		}
 
+		XMFLOAT2 mouseScreen{ static_cast<float>(mouse.x), static_cast<float>(mouse.y) };
+		XMFLOAT2 mouseWorld = Camera2D_ScreenToWorld(mouseScreen);
+
+		int mx = 0;
+		int my = 0;
+
+		bool inMap = MouseToMap(mouseWorld, mx, my);
+		showPreview = inMap && !mouse.rightButton;
+
+		if (showPreview)
+		{
+			previewPos = XMFLOAT2(
+				startPos.x + mx * TILE_SIZE,
+				startPos.y - my * TILE_SIZE
+			);
+		}
+		if (inMap && mouse.leftButton && !prvL)
+		{
+			SetTile(mx, my, currentTile);
+		}
+		if (inMap && mouse.rightButton && !prvR)
+		{
+			SetTile(mx, my, 0);
+		}
+
+		prvScroll = mouse.scrollWheelValue;
 		prvL = mouse.leftButton;
 		prvR = mouse.rightButton;
 
-		return;
 	}
-
-	if (Keyboard_IsKeyDownTrigger(KK_R))
-	{
-		MapReload();
-	}
-	
-	if (editMode&&Keyboard_IsKeyDownTrigger(KK_Z))
-	{
-		MapSaveCSV("asset\\map\\map.csv");
-	}
-	
-	if (editMode&&Keyboard_IsKeyDownTrigger(KK_N))
-	{
-		AddRow();
-	}
-	
-	if (editMode&&Keyboard_IsKeyDownTrigger(KK_K))
-	{
-		AddColumn();
-	}
-	
-	if (editMode&&Keyboard_IsKeyDownTrigger(KK_U))
-	{
-		RemoveRow();
-	}
-	
-	if (editMode&&Keyboard_IsKeyDownTrigger(KK_J))
-	{
-		RemoveColumn();
-	}
-
-	Mouse_State mouse{};
-	Mouse_GetState(&mouse);
-	int mouseScroll = mouse.scrollWheelValue - prvScroll;
-	int steps = mouseScroll / WHEEL_DELTA;
-	if (mouseScroll != 0)
-	{
-		if (steps > 0)
-		{
-			currentTile--;
-		}
-		else if (steps < 0)
-		{
-			currentTile++;
-		}
-		if (currentTile > MAX_TILE)
-		{
-			currentTile = 1;
-		}
-		if (currentTile < 1)
-		{
-			currentTile = MAX_TILE;
-		}
-	}
-	
-	XMFLOAT2 mouseScreen{static_cast<float>(mouse.x), static_cast<float>(mouse.y)};
-
-	XMFLOAT2 mouseWorld = Camera2D_ScreenToWorld(mouseScreen);
-
-	int mx = 0;
-	int my = 0;
-
-	bool inMap = MouseToMap(mouseWorld, mx, my);
-	showPreview = inMap && !mouse.rightButton;
-
-	if (showPreview)
-	{
-		previewPos = XMFLOAT2(
-			startPos.x + mx * TILE_SIZE,
-			startPos.y - my * TILE_SIZE
-		);
-	}
-
-	if (inMap && mouse.leftButton && !prvL)
-	{
-			SetTile(mx, my, currentTile);
-	}
-	if (inMap && mouse.rightButton && !prvR)
-	{
-			SetTile(mx, my, 0);
-	}
-
-	prvScroll = mouse.scrollWheelValue;
-	prvL = mouse.leftButton;
-	prvR = mouse.rightButton;
-
-
 
 }
 

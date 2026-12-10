@@ -129,6 +129,9 @@
     <ClCompile Include="GameOver.cpp">
       <Filter>Game\Scene\GameOver</Filter>
     </ClCompile>
+    <ClCompile Include="lighting.cpp">
+      <Filter>Game\Map</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="camera.h">
@@ -211,6 +214,9 @@
     <ClInclude Include="GameOver.h">
       <Filter>Game\Scene\GameOver</Filter>
     </ClInclude>
+    <ClInclude Include="lighting.h">
+      <Filter>Game\Map</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Audio.cpp" />
@@ -272,5 +278,11 @@
     <None Include="asset\map\map.csv">
       <Filter>Game\Map</Filter>
     </None>
+    <None Include="asset\map\maptest.csv">
+      <Filter>Game\Map</Filter>
+    </None>
+  </ItemGroup>
+  <ItemGroup>
+    <FxCompile Include="darkness_pixshader.hlsl" />
   </ItemGroup>
 </Project>
