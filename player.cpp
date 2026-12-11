@@ -3,7 +3,7 @@
 *    プレイヤーの動きや状態を書いてる
 *
 *    作成者 大塚  変更日 2026/12/04
-*    更新者 三代川  変更日 2026/12/08
+*    更新者 三代川  変更日 2026/12/11
 *    更新者 アキ  変更日 2026/12/03
 *
 *
@@ -53,16 +53,24 @@ static constexpr float PLAYER_DEAD_LINE{ -5.0f };//プレイヤーが死亡判�
 static constexpr int MOVE_FRAME_MAX{ 7 };//移動テクスチャの上限
 static constexpr int JUMP_FRAME_MAX{ 2 };//ジャンプテクスチャの上限
 static constexpr int DASH_FRAME_MAX{ 6 };//ダッシュテクスチャの上限
+
 //--------------------跡関係--------------------
 static constexpr int TRAIL_MAX{ 32 };//同時に出せる量
 static constexpr float TRAIL_INTERVAL{ 2.0f };//何秒ごとに跡を残すのか
 static constexpr float TRAIL_LIFE{ 1.5f };//跡が消えるまでの時間
-static constexpr int TRAIL_FRAME{ 3 };//コマ数
+static constexpr int TRAIL_FRAME{ 5 };//コマ数
+static constexpr float TRAIL_BOTTOM_MARGIN{ 0.0f };//隙間の割合（浮くなら大きくする）（仮）
+static constexpr float TRAIL_BACK_RATE{ 0.9f };//後ろにずらす量
+
+//--------------------無敵時間--------------------
+static constexpr float INVINCIBLE_TIME{ 2.0f };//無敵時間
+static constexpr float INVINCIBLE_ALPHA{ 0.6f };//無敵時のα値
 
 struct Trail
 {
 	bool used;//使っているか
 	XMFLOAT2 pos;//跡を出した位置
+	XMFLOAT2 size;//跡の大きさ
 	float direction;//向き
 	float life;//消えるまでの残り時間
 };
@@ -105,7 +113,7 @@ static ID3D11ShaderResourceView* g_stretchTexture = nullptr;
 static	ID3D11Device* g_pDevice = NULL;
 static	ID3D11DeviceContext* g_pContext = NULL;
 
-static float g_atAngle = 1.0f;
+static float g_invincibleTimer = 0.0f;//無敵の残り時間
 
 //*****************************************************************************
 // プロトタイプ宣言
@@ -144,9 +152,12 @@ static float LimitStretchLength(Player& player, float nextLength);
 static void DrawStretchBody(const XMFLOAT2& start,const XMFLOAT2& tip,const XMFLOAT2& size);
 
 //--------------------跡の関数--------------------
-static void SpaenTrail(const XMFLOAT2& pos, float direction);
+static void SpaenTrail(const XMFLOAT2& pos, const XMFLOAT2& size, float direction);
 static void UpdateTrails();
-static void DrawTrails(const XMFLOAT2& size);
+static void DrawTrails();
+
+//--------------------無敵関数--------------------
+static void UpdateDamage(Player& player);
 
 #pragma endregion
 
@@ -187,16 +198,6 @@ void PlayerInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 		hr = CreateShaderResourceView(Direct3D_GetDevice(), image.GetImages(), image.GetImageCount(), metadata, &g_playerJumpTexture);
 	}
 
-	//跡
-	metadata = {};
-	image.Release();
-	hr = LoadFromWICFile(L"asset\\texture\\suraimu_02_3.png", WIC_FLAGS_IGNORE_SRGB, &metadata, image);
-	if (SUCCEEDED(hr))
-	{
-		hr = CreateShaderResourceView(Direct3D_GetDevice(), image.GetImages(), image.GetImageCount(), metadata, &g_effectTexture);
-	}
-
-
 	// 水分ゲージの外枠テクスチャ
 	metadata = {};
 	image.Release();
@@ -222,6 +223,15 @@ void PlayerInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 	if (SUCCEEDED(hr))
 	{
 		CreateShaderResourceView(Direct3D_GetDevice(), image.GetImages(), image.GetImageCount(), metadata, &g_stretchTexture);
+	}
+
+	// 跡のテクスチャ（伸びのテクスチャと同じなので後ほど消す）
+	metadata = {};
+	image.Release();
+	hr = LoadFromWICFile(L"asset\\texture\\nobi_02.png", WIC_FLAGS_NONE, &metadata, image);
+	if (SUCCEEDED(hr))
+	{
+		CreateShaderResourceView(Direct3D_GetDevice(), image.GetImages(), image.GetImageCount(), metadata, &g_effectTexture);
 	}
 
 	detachedBody.clear();
@@ -316,6 +326,8 @@ void PlayerUpdate()
 	////移動と当たり判定
 	//MoveAndCollide(player);
 
+	UpdateDamage(player);
+
 
 	if (CheckPlayerDead(player))
 	{
@@ -336,7 +348,12 @@ void PlayerDraw()
 
 	const Player& player = *g_player;
 
-	DrawTrails({ player.GetSize().x / 2, player.GetSize().y / 2});
+	//プレイヤーのα値設定（ダメージを受けた時）
+	float alpha = (g_invincibleTimer > 0.0f) ? INVINCIBLE_ALPHA : 1.0f;
+	XMFLOAT4 color = { 1.0f, 1.0f, 1.0f, alpha };
+
+	DrawTrails();
+
 	//テクスチャ
 	Direct3D_GetDeviceContext()->PSSetShaderResources(0, 1, &g_playerTexture);
 	SetBlendState(BLENDSTATE_ALFA);
@@ -354,6 +371,7 @@ void PlayerDraw()
 		DrawStretchBody(body.stretchStart, body.stretchTip, body.playerSize);
 	}
 
+
 	Direct3D_GetDeviceContext()->PSSetShaderResources(0, 1, &g_playerTexture);
 
 	if (player.GetState() != Player::WATERMOVE && player.GetState() != Player::JUMP && player.GetState() != Player::DASH)
@@ -363,8 +381,9 @@ void PlayerDraw()
 			-player.GetSize().y
 		};
 
-		DrawSpriteEx(player.GetPos(), drawSize,COLOR_PLAYER, player.GetTexFrame(), 3, 3);
+		DrawSpriteEx(player.GetPos(), drawSize, color, player.GetTexFrame(), 3, 3);
 	}
+
 
 
 	if (player.GetState() == Player::WATERMOVE)
@@ -641,10 +660,18 @@ static void PlayerMove(Player& player)
 	if (time >= TRAIL_INTERVAL)
 	{
 		XMFLOAT2 pos = player.GetPos();
+		XMFLOAT2 size = player.GetSize();
 
-		pos.y += player.GetPos().y / 1.3f;
+		XMFLOAT2 trailSize = { size.x / 1.5f, size.y / 1.5f };
+
+		float footY = pos.y - size.y / 2.0f;
+
+		XMFLOAT2 trailPos;
+		trailPos.x = pos.x - player.GetDirection() * size.x * TRAIL_BACK_RATE;
+		trailPos.y = footY + trailSize.y / 2.0f - trailSize.y * TRAIL_BOTTOM_MARGIN;
+
 		//今の位置に跡を出す
-		SpaenTrail(pos, player.GetDirection());
+		SpaenTrail(trailPos, trailSize, player.GetDirection());
 		time = 0.0f;
 	}
 
@@ -1278,6 +1305,29 @@ static bool HitEnemy(const XMFLOAT2& pos, const XMFLOAT2& size)
 }
 
 //*****************************************************************************
+// 無敵関数
+//*****************************************************************************
+static void UpdateDamage(Player& player)
+{
+	//無敵の時
+	if (g_invincibleTimer > 0.0f)
+	{
+		//残り時間を減らす
+		g_invincibleTimer = (std::max)(0.0f, g_invincibleTimer - FRAME_TIME);
+
+		return;
+	}
+
+	//無敵ではない時
+	if (HitEnemy(player.GetPos(), player.GetSize()))
+	{
+		//ダメージ処理
+
+		g_invincibleTimer = INVINCIBLE_TIME;
+	}
+}
+
+//*****************************************************************************
 // プレイヤーの座標を取得
 //*****************************************************************************
 const XMFLOAT2& PlayerGetPos()
@@ -1310,7 +1360,7 @@ static void UpdateStretchTip(Player& player, const XMFLOAT2& direction)
 //*****************************************************************************
 // 跡を出す関数
 //*****************************************************************************
-static void SpaenTrail(const XMFLOAT2& pos, float direction)
+static void SpaenTrail(const XMFLOAT2& pos, const XMFLOAT2& size,  float direction)
 {
 	for (int i = 0; i < TRAIL_MAX; i++)
 	{
@@ -1319,6 +1369,7 @@ static void SpaenTrail(const XMFLOAT2& pos, float direction)
 		{
 			g_trails[i].used = true;
 			g_trails[i].pos = pos;
+			g_trails[i].size = size;
 			g_trails[i].direction = direction;
 			g_trails[i].life = TRAIL_LIFE;
 
@@ -1353,7 +1404,7 @@ static void UpdateTrails()
 //*****************************************************************************
 // 跡の描画
 //*****************************************************************************
-static void DrawTrails(const XMFLOAT2& size)
+static void DrawTrails()
 {
 	Direct3D_GetDeviceContext()->PSSetShaderResources(0, 1, &g_effectTexture);
 
@@ -1367,9 +1418,9 @@ static void DrawTrails(const XMFLOAT2& size)
 		//残り時間の割合を透明度にする
 		float alpha = g_trails[i].life / TRAIL_LIFE;
 
-		XMFLOAT2 drawSize{ size.x * g_trails[i].direction, -size.y };
+		XMFLOAT2 drawSize{ g_trails[i].size.x * g_trails[i].direction, -g_trails[i].size.y};
 
-		DrawSpriteEx(g_trails[i].pos, drawSize, XMFLOAT4(1, 1, 1, alpha), TRAIL_FRAME, 3, 3, 1020.0f, 1020.0f);
+		DrawSpriteEx(g_trails[i].pos, drawSize, XMFLOAT4(1, 1, 1, alpha), TRAIL_FRAME, 3, 3);
 	}
 }
 
