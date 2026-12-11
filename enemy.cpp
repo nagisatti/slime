@@ -24,6 +24,7 @@
 #include "map.h"
 #include "dog.h"
 #include "crow.h"
+#include "mole.h"
 
 //確認用
 #include "shader.h"
@@ -68,7 +69,7 @@ void EnemyInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 	assert(g_Texture);//読み込み失敗時にダイアログを表示
 	
 	// エネミー作成
-	CreateEnemy(XMFLOAT2{ 4.0f, 6.0f }, CROW);
+	CreateEnemy(XMFLOAT2{ 4.0f, 1.0f }, MOLE);
 	CreateEnemy(XMFLOAT2{ -4.0f, 2.0f }, DOG);
 	CreateEnemy(XMFLOAT2{ 58.0f, 5.0f }, CROW);
 	CreateEnemy(XMFLOAT2{ 58.0f, -2.0f }, DOG);
@@ -147,6 +148,9 @@ Enemy* CreateEnemy(XMFLOAT2 position, ENEMY_TYPE type)
 			break;
 		case CROW:
 			enemy = new Crow(position, 10.0f);
+			break;
+		case MOLE:
+			enemy = new Mole(position, 10.0f);
 			break;
 		default:
 			return nullptr;

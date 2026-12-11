@@ -79,7 +79,7 @@ const float BREAK_CEILING_DAMAGE = 10.0f;// プレイヤーに与えるダメージ
 //左マイナス　右プラス
 //上マイナス　下プラス
 XMFLOAT4 ceilngSensingRange = { -BREAK_CEILING_RANGE_X, BREAK_CEILING_RANGE_X,	//横方向
-	0.0f, BREAK_CEILING_RANGE_Y };
+								0.0f, BREAK_CEILING_RANGE_Y };
 
 
 //*****************************************************************************

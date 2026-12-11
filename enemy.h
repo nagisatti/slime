@@ -27,6 +27,7 @@ enum ENEMY_TYPE {
 	DOG = 0,				// タイプ	犬
 	LOOSE_WATER_MONSTER,	// タイプ	水を吸い取るモンスター
 	CROW,					// タイプ	カラス
+	MOLE,
 
 	ENEMY_TYPE_MAX			// タイプ	最大（for用）
 };

@@ -152,6 +152,7 @@
     <ClCompile Include="Manager.cpp" />
     <ClCompile Include="map.cpp" />
     <ClCompile Include="model.cpp" />
+    <ClCompile Include="mole.cpp" />
     <ClCompile Include="mouse.cpp" />
     <ClCompile Include="player.cpp" />
     <ClCompile Include="Result.cpp" />
@@ -183,6 +184,7 @@
     <ClInclude Include="Manager.h" />
     <ClInclude Include="map.h" />
     <ClInclude Include="model.h" />
+    <ClInclude Include="mole.h" />
     <ClInclude Include="mouse.h" />
     <ClInclude Include="player.h" />
     <ClInclude Include="Result.h" />
