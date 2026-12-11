@@ -75,7 +75,11 @@ TILE_SIZE * 4.0f;
 const float BREAK_CEILING_GRAVITY = 0.0025f;// 落下時の重力
 const float BREAK_CEILING_MAX_SPEED = 0.1f;// 最大落下速度
 const float BREAK_CEILING_DAMAGE = 10.0f;// プレイヤーに与えるダメージ
-
+//プレイヤー感知範囲
+//左マイナス　右プラス
+//上マイナス　下プラス
+XMFLOAT4 ceilngSensingRange = { -BREAK_CEILING_RANGE_X, BREAK_CEILING_RANGE_X,	//横方向
+	0.0f, BREAK_CEILING_RANGE_Y };
 
 
 //*****************************************************************************
@@ -768,7 +772,7 @@ void BreakCeilingUpdate()
 				};
 
 				// プレイヤー感知
-				if (!PlayerSensing(playerPosition, blockPosition, CeilngSensingRange()))
+				if (!PlayerSensing(playerPosition, blockPosition, ceilngSensingRange))
 				{
 					continue;
 				}
