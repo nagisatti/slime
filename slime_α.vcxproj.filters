@@ -138,6 +138,9 @@
     <ClCompile Include="crow.cpp">
       <Filter>Game\Enemy</Filter>
     </ClCompile>
+    <ClCompile Include="mole.cpp">
+      <Filter>Game\Enemy</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="camera.h">
@@ -227,6 +230,9 @@
       <Filter>Game\Enemy</Filter>
     </ClInclude>
     <ClInclude Include="crow.h">
+      <Filter>Game\Enemy</Filter>
+    </ClInclude>
+    <ClInclude Include="mole.h">
       <Filter>Game\Enemy</Filter>
     </ClInclude>
   </ItemGroup>
