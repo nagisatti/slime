@@ -132,6 +132,12 @@
     <ClCompile Include="lighting.cpp">
       <Filter>Game\Map</Filter>
     </ClCompile>
+    <ClCompile Include="dog.cpp">
+      <Filter>Game\Enemy</Filter>
+    </ClCompile>
+    <ClCompile Include="crow.cpp">
+      <Filter>Game\Enemy</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="camera.h">
@@ -216,6 +222,12 @@
     </ClInclude>
     <ClInclude Include="lighting.h">
       <Filter>Game\Map</Filter>
+    </ClInclude>
+    <ClInclude Include="dog.h">
+      <Filter>Game\Enemy</Filter>
+    </ClInclude>
+    <ClInclude Include="crow.h">
+      <Filter>Game\Enemy</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
