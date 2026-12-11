@@ -25,6 +25,7 @@
 #include <vector>
 #include "fade.h"
 #include "map.h"
+#include "item.h"
 
 //確認用
 #include "shader.h"
@@ -34,6 +35,7 @@
 //*****************************************************************************
 static constexpr int BUTTON_A{ 0 };// 切り離しボタン
 static constexpr int BUTTON_B{ 1 };//ジャンプボタン
+static constexpr int BUTTON_X{ 2 };//変身解除ボタン
 static constexpr int BUTTON_Y{ 3 };//ダッシュボタン
 static constexpr float COLLISION_MARGIN{ 0.01f };//横の当たり判定の時だけ、高さを少し小さくする量
 static constexpr XMFLOAT4 COLOR_PLAYER{ 1.0f, 1.0f, 1.0f, 1.0f };
@@ -105,6 +107,7 @@ namespace
 //プレイヤー専用のテクスチャ
 static ID3D11ShaderResourceView* g_playerTexture = nullptr;
 static ID3D11ShaderResourceView* g_playerJumpTexture = nullptr;
+static ID3D11ShaderResourceView* g_formTexture = nullptr;
 static ID3D11ShaderResourceView* g_waterTexture = nullptr;
 static ID3D11ShaderResourceView* g_waterFillTexture = nullptr;
 
@@ -150,6 +153,7 @@ static void DrawScreenRect(float x, float y, float width, float height, const XM
 static void DrawScreenRectCrop(float x, float y, float width, float height, float texRight, const XMFLOAT4& color);
 static float LimitStretchLength(Player& player, float nextLength);
 static void DrawStretchBody(const XMFLOAT2& start,const XMFLOAT2& tip,const XMFLOAT2& size);
+static void TransformCollectedItem(const Player& player);
 
 //--------------------跡の関数--------------------
 static void SpaenTrail(const XMFLOAT2& pos, const XMFLOAT2& size, float direction);
@@ -197,6 +201,25 @@ void PlayerInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 	{
 		hr = CreateShaderResourceView(Direct3D_GetDevice(), image.GetImages(), image.GetImageCount(), metadata, &g_playerJumpTexture);
 	}
+
+   // アイテム変身用テクスチャ
+	metadata = {};
+	image.Release();
+	hr = LoadFromWICFile(L"asset\\texture\\jyanputohurikotohensin.png", WIC_FLAGS_IGNORE_SRGB, &metadata, image);
+	if (SUCCEEDED(hr))
+	{
+      CreateShaderResourceView(Direct3D_GetDevice(), image.GetImages(), image.GetImageCount(), metadata, &g_formTexture);
+	}
+
+	//跡
+	metadata = {};
+	image.Release();
+	hr = LoadFromWICFile(L"asset\\texture\\suraimu_02_3.png", WIC_FLAGS_IGNORE_SRGB, &metadata, image);
+	if (SUCCEEDED(hr))
+	{
+		hr = CreateShaderResourceView(Direct3D_GetDevice(), image.GetImages(), image.GetImageCount(), metadata, &g_effectTexture);
+	}
+
 
 	// 水分ゲージの外枠テクスチャ
 	metadata = {};
@@ -247,11 +270,44 @@ void PlayerFinalize()
 
 	//テクスチャの開放
 	SAFE_RELEASE(g_playerTexture);
-	SAFE_RELEASE(g_playerJumpTexture);
+  SAFE_RELEASE(g_playerJumpTexture);
+	SAFE_RELEASE(g_formTexture);
 	SAFE_RELEASE(g_effectTexture);
 	SAFE_RELEASE(g_waterTexture);
 	SAFE_RELEASE(g_waterFillTexture);
 	SAFE_RELEASE(g_stretchTexture);
+}
+
+void PlayerTransform(int itemType)
+{
+  if (!g_player)
+	{
+        return;
+	}
+
+	
+	switch (itemType)
+	{
+	case 0: // RINGO
+		g_player->SetForm(6);
+		break;
+	case 2: // KAGI
+		g_player->SetForm(7);
+		break;
+	case 3: // PAN
+		g_player->SetForm(8);
+		break;
+	default:
+		break;
+	}
+}
+
+void PlayerClearTransform()
+{
+	if (g_player)
+	{
+		g_player->SetForm(-1);
+	}
 }
 
 //*****************************************************************************
@@ -267,6 +323,17 @@ void PlayerUpdate()
 
 	//中身を取り出す
 	Player& player = *g_player;
+	TransformCollectedItem(player);
+
+	// 変身解除用の仮入力。後から任意の入力へ変更しやすいようにする。
+    if (GamepadIsPressed(BUTTON_X))
+	{
+		PlayerClearTransform();
+	}
+	else if (Keyboard_IsKeyDownTrigger(KK_Q))
+	{
+		PlayerClearTransform();
+	}
 
 	for (DetachedBody& body : detachedBody)
 	{
@@ -338,6 +405,25 @@ void PlayerUpdate()
 
 }
 
+static void TransformCollectedItem(const Player& player)
+{
+	Item* const* items = GetItem();
+
+	for (int i = 0; i < ITEM_MAX; ++i)
+	{
+		if (items[i] == nullptr)
+		{
+			continue;
+		}
+
+		if (CheckBoxCollider(player.GetPos(), items[i]->GetPos(),
+			player.GetSize(), items[i]->GetScale()))
+		{
+			PlayerTransform(static_cast<int>(items[i]->GetType()));
+		}
+	}
+}
+
 //*****************************************************************************
 // 描画
 //*****************************************************************************
@@ -347,6 +433,11 @@ void PlayerDraw()
 	if (!g_player) return;
 
 	const Player& player = *g_player;
+	const int form = player.GetForm();
+	ID3D11ShaderResourceView* playerTexture =
+     (form >= 0 && g_formTexture)
+		? g_formTexture
+		: g_playerTexture;
 
 	//プレイヤーのα値設定（ダメージを受けた時）
 	float alpha = (g_invincibleTimer > 0.0f) ? INVINCIBLE_ALPHA : 1.0f;
@@ -355,7 +446,7 @@ void PlayerDraw()
 	DrawTrails();
 
 	//テクスチャ
-	Direct3D_GetDeviceContext()->PSSetShaderResources(0, 1, &g_playerTexture);
+  Direct3D_GetDeviceContext()->PSSetShaderResources(0, 1, &playerTexture);
 	SetBlendState(BLENDSTATE_ALFA);
 
 	//仮の地面・壁
@@ -402,8 +493,16 @@ void PlayerDraw()
 			-player.GetSize().y
 		};
 
-		Direct3D_GetDeviceContext()->PSSetShaderResources(0, 1, &g_playerJumpTexture);
-		DrawSpriteEx(player.GetPos(), drawSize, COLOR_PLAYER, player.GetTexFrame(), 4, 4, 1024.0f, 1024.0f);
+      Direct3D_GetDeviceContext()->PSSetShaderResources(0, 1, &playerTexture);
+        if (form >= 0)
+		{
+			DrawSpriteEx(player.GetPos(), drawSize, COLOR_PLAYER, form, 3, 3);
+		}
+		else
+		{
+			Direct3D_GetDeviceContext()->PSSetShaderResources(0, 1, &g_playerJumpTexture);
+			DrawSpriteEx(player.GetPos(), drawSize, COLOR_PLAYER, player.GetTexFrame(), 4, 4, 1024.0f, 1024.0f);
+		}
 	}
 	
 	DrawWaterGauge(player);

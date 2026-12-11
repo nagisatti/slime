@@ -136,8 +136,10 @@
     <ClCompile Include="camera2d.cpp" />
     <ClCompile Include="collision.cpp" />
     <ClCompile Include="controller.cpp" />
+    <ClCompile Include="crow.cpp" />
     <ClCompile Include="debug_ostream.cpp" />
     <ClCompile Include="direct3d.cpp" />
+    <ClCompile Include="dog.cpp" />
     <ClCompile Include="enemy.cpp" />
     <ClCompile Include="fade.cpp" />
     <ClCompile Include="FIeld.cpp" />
@@ -150,6 +152,7 @@
     <ClCompile Include="Manager.cpp" />
     <ClCompile Include="map.cpp" />
     <ClCompile Include="model.cpp" />
+    <ClCompile Include="mole.cpp" />
     <ClCompile Include="mouse.cpp" />
     <ClCompile Include="player.cpp" />
     <ClCompile Include="Result.cpp" />
@@ -165,9 +168,11 @@
     <ClInclude Include="character.h" />
     <ClInclude Include="collision.h" />
     <ClInclude Include="controller.h" />
+    <ClInclude Include="crow.h" />
     <ClInclude Include="debug_ostream.h" />
     <ClInclude Include="direct3d.h" />
     <ClInclude Include="DirectXTex.h" />
+    <ClInclude Include="dog.h" />
     <ClInclude Include="enemy.h" />
     <ClInclude Include="fade.h" />
     <ClInclude Include="FIeld.h" />
@@ -179,6 +184,7 @@
     <ClInclude Include="Manager.h" />
     <ClInclude Include="map.h" />
     <ClInclude Include="model.h" />
+    <ClInclude Include="mole.h" />
     <ClInclude Include="mouse.h" />
     <ClInclude Include="player.h" />
     <ClInclude Include="Result.h" />
