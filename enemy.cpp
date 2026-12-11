@@ -3,7 +3,7 @@
 *    ƒGƒlƒ~[‚Ìí—Ş•Ê‚Ì“®‚«Eó‘ÔB
 *
 *    ì¬Ò ²“¡  •ÏX“ú 2026/12/07
-*    XVÒ ‚È‚µ  •ÏX“ú 2026/00/00
+*    XVÒ ƒAƒL  •ÏX“ú 2026/12/11
 *
 *
 //======================================================================================*/
@@ -22,6 +22,8 @@
 
 #include "player.h"
 #include "map.h"
+#include "dog.h"
+#include "crow.h"
 
 //Šm”F—p
 #include "shader.h"
@@ -39,7 +41,6 @@ namespace
 	ID3D11Device* g_pDevice;
 	ID3D11DeviceContext* g_pContext;
 }
-
 //*****************************************************************************
 // ŠÖ”‰Šú‰»
 //*****************************************************************************
@@ -48,11 +49,7 @@ namespace
 //*****************************************************************************
 // ’è”
 //*****************************************************************************
-static constexpr float COLLISION_MARGIN{ 0.01f };//‰¡‚Ì“–‚½‚è”»’è‚Ì‚¾‚¯A‚‚³‚ğ­‚µ¬‚³‚­‚·‚é—Ê
-static constexpr float BIRD_DETECTION_RANGE = 5.0f;	// ƒvƒŒƒCƒ„[‚ğ”­Œ©‚·‚é‹——£
-static constexpr float BIRD_ATTACK_SPEED = 5.0f;	// “Ëi‚Æ‹AŠÒ‚Ì‘¬“x
-static constexpr float BIRD_ATTACK_COOLDOWN = 3.0f;	// “ËiƒN[ƒ‹ƒ^ƒCƒ€
-static constexpr float BIRD_RETURN_DISTANCE = 0.05f;// ŠJnˆÊ’u‚Ö‚Ì“’…”»’è‚Ég‚¤Œë·
+
 
 //*****************************************************************************
 // ƒGƒlƒ~[‰Šú‰»
@@ -60,7 +57,6 @@ static constexpr float BIRD_RETURN_DISTANCE = 0.05f;// ŠJnˆÊ’u‚Ö‚Ì“’…”»’è‚Ég‚
 void EnemyInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 {
 	// ƒGƒlƒ~[‹¤’ÊƒŠƒ\[ƒX‰Šú‰»
-
 	g_pDevice = pDevice;
 	g_pContext = pContext;
 
@@ -84,7 +80,6 @@ void EnemyInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 void EnemyFinalize()
 {
 	// Enemy‹¤’ÊƒŠƒ\[ƒX‰ğ•ú
-
 	for (int i = 0; i < ENEMY_MAX; i++)
 	{
 		if (g_enemy[i] != nullptr)
@@ -118,94 +113,9 @@ void EnemyUpdate()
 	}
 }
 
-//=====‚P‘Ì‚²‚Æ‚Ég—p‚µ‚Ä‚¢‚é‚©Šm”FŒãXV=====
-void Enemy::Update()
-{
-	ENEMY_TYPE enemyType = GetType();
-	XMFLOAT2 enemyPosition = GetPos();
-	XMFLOAT2 enemyScale = GetScale();
-	float enemyDirection = GetDirection();
-	XMFLOAT2 enemyVelocity = XMFLOAT2(0.0f, 0.0f);
-	bool contactTrigger = GetContactTrigger();
-
-	Player* player = GetPlayer();
-
-
-	// ƒAƒjƒ[ƒVƒ‡ƒ“
-	m_animTimer++;
-
-	if (m_animTimer >= 10)// 10ƒtƒŒ[ƒ€‚Éˆê‰ñ
-	{
-		m_animTimer = 0;
-
-		m_animFrame++;
-
-		switch (enemyType)
-		{
-		case DOG:
-			if (m_animFrame >= 3)
-			{
-				m_animFrame = 0;
-			}
-				break;
-		case CROW:
-			if (m_animFrame >= 2)
-			{
-				m_animFrame = 0;
-			}
-				break;
-		}
-		
-	}
-
-	// ƒ^ƒCƒv‚²‚Æ‚Ì“®‚«‚Ì”h¶
-	switch (enemyType)
-	{
-	case DOG:
-		DogUpdate();
-		break;
-	case CROW:
-		CrowUpdate();
-		break;
-	case LOOSE_WATER_MONSTER:
-		break;
-	}
-	
-	// ƒvƒŒƒCƒ„[‚Æ‚Ì“–‚½‚è”»’è
-	if ((enemyPosition.x - (enemyScale.x / 2) < (player->GetPos().x + (player->GetScale().x / 2))) &&
-		(enemyPosition.x + (enemyScale.x / 2) > (player->GetPos().x - (player->GetScale().x / 2))) &&
-		(enemyPosition.y - (enemyScale.y / 2) < (player->GetPos().y + (player->GetScale().y / 2))) &&
-		(enemyPosition.y + (enemyScale.y / 2) > (player->GetPos().y - (player->GetScale().y / 2))))
-	{
-		SetColor(XMFLOAT4{ 1.0f, 0.0f, 0.0f, 1.0f });// G‚ê‘±‚¯‚Ä‚¢‚éŒÀ‚èÀs
-
-		if (contactTrigger == false) // ÚG‚µ‚½‚Æ‚«‚P‰ñ
-		{
-			SetColor(XMFLOAT4{ 0.0f, 0.0f, 1.0f, 1.0f });
-
-			if ((player->GetWater() - 10.0f) > 0.0f)
-			{
-				player->SetWater(player->GetWater() - 10.0f);// …•ª’lŒ¸­
-			}
-			else
-			{
-				player->SetWater(0.0f);
-			}
-
-			SetContactTrigger(true);
-		}
-	}
-	else
-	{
-		SetColor(XMFLOAT4{ 1.0f, 1.0f, 1.0f, 1.0f });
-		SetContactTrigger(false);
-	}
-}
-
 //*****************************************************************************
 // ƒGƒlƒ~[•`‰æ
 //*****************************************************************************
-//=====‘S‘Ì‚Ì•`‰æ=====
 void EnemyDraw()
 {
 	for (int i = 0; i < ENEMY_MAX; i++)
@@ -217,32 +127,6 @@ void EnemyDraw()
 	}
 }
 
-//=====‚P‘Ì‚²‚Æ‚Ég—p‚µ‚Ä‚¢‚é‚©Šm”FŒã•`‰æ=====
-void Enemy::Draw()
-{
-	ENEMY_TYPE enemyType = GetType();
-	XMFLOAT2 enemyScale = GetScale();
-	float enemyDirection = GetDirection();
-
-	enemyScale.x *= enemyDirection;
-	enemyScale.y *= -1.0;
-	
-
-	// “G•`‰æ
-	g_pContext->PSSetShaderResources(0, 1, &g_Texture);//g_Texture‚ğg‚¤‚æ‚¤‚Éİ’è‚·‚é
-
-	switch (enemyType)
-	{
-	case DOG:
-		DrawSpriteEx(GetPos(), enemyScale, GetColor(), m_animFrame + 1, 4, 4);
-		break;
-	case CROW:
-		enemyScale.x *= -1.0;
-		DrawSpriteEx(GetPos(), enemyScale, GetColor(), m_animFrame + 6, 4, 4);
-		break;
-	}
-}
-
 //*****************************************************************************
 // ƒNƒŠƒGƒCƒg“™@ŠÖ”
 //*****************************************************************************
@@ -251,18 +135,27 @@ Enemy* CreateEnemy(XMFLOAT2 position, ENEMY_TYPE type)
 {
 	for (int i = 0; i < ENEMY_MAX; i++)
 	{
-		if (g_enemy[i] == nullptr)
+		if (g_enemy[i] != nullptr)
 		{
-			g_enemy[i] = new Enemy(
-				position,
-				10.0f,							// ‚Æ‚è‚ ‚¦‚¸10B‚ ‚Æ‚ÅƒGƒlƒ~[í—Ş‚²‚Æ‚É”h¶
-				type
-			);
-
-			return g_enemy[i];
+			continue;
 		}
-	}
+		Enemy* enemy = nullptr;
+		switch (type)
+		{
+		case DOG:
+			enemy = new Dog(position, 10.0f);
+			break;
+		case CROW:
+			enemy = new Crow(position, 10.0f);
+			break;
+		default:
+			return nullptr;
+		}
 
+		g_enemy[i]=enemy;
+		
+		return enemy;
+	}
 	// ‹ó‚«‚ª‚È‚¢
 	return nullptr;
 }
@@ -278,11 +171,8 @@ void DeleteEnemy(int index)
 		return;
 	}
 
-	if (g_enemy[index] != nullptr)
-	{
-		delete g_enemy[index];
-		g_enemy[index] = nullptr;
-	}
+	delete g_enemy[index];
+	g_enemy[index] = nullptr;
 }
 // g‚¤‚Æ‚«‚Í@DeleteEnemy(i);@“™
 
@@ -304,383 +194,59 @@ for (int i = 0; i < ENEMY_MAX; i++)
 
 */
 
+ID3D11ShaderResourceView* EnemyGetTexture()
+{
+	return g_Texture;
+}
 //*****************************************************************************
 // ƒGƒlƒ~[‚²‚Æ‚ÌUpdate”h¶
 //*****************************************************************************
-
-void Enemy::DogUpdate()
+void Enemy::Update()
 {
-	XMFLOAT2 enemyPosition = GetPos();
-	XMFLOAT2 enemyScale = GetScale();
-	XMFLOAT2 enemyVelocity = GetVelocity();
-	float enemyDirection = GetDirection();
-	
-	//Player* player = GetPlayer();
-
-	const float moveSpeed = 1.0f;
-
-	XMFLOAT2 hitPosition{};
-	XMFLOAT2 hitSize{};
-	int hitTileID = 0;
-
-
-	// ¶‰EˆÚ“®‘¬“x
-	enemyVelocity.x = moveSpeed * enemyDirection;
-
-	// d—Í
-	enemyVelocity.y -= GRAVITY * FRAME_TIME;
-
-
-	// ---X•ûŒü‚ÌˆÚ“®‚Æ•Ç”»’è---
-	enemyPosition.x += enemyVelocity.x * FRAME_TIME;
-	// ƒXƒP[ƒ‹i•â³j
-	XMFLOAT2 collisionScaleX{ enemyScale.x, enemyScale.y - COLLISION_MARGIN };
-
-	if (MapCheckCollision(
-		enemyPosition,
-		collisionScaleX,
-		hitPosition,
-		hitSize,
-		hitTileID) 
-		|| HitTestBody(
-		enemyPosition,
-		enemyScale,
-		hitPosition,
-		hitSize))
-	{
-		if (enemyVelocity.x > 0.0f)
-		{
-			enemyPosition.x =
-				hitPosition.x
-				- hitSize.x / 2.0f
-				- enemyScale.x / 2.0f;
-
-			enemyDirection = -1.0f;
-		}
-		else if (enemyVelocity.x < 0.0f)
-		{
-			enemyPosition.x =
-				hitPosition.x
-				+ hitSize.x / 2.0f
-				+ enemyScale.x / 2.0f;
-
-			enemyDirection = 1.0f;
-		}
-
-		enemyVelocity.x = 0.0f;
-	}
-	
-	// ---Y•ûŒü‚ÌˆÚ“®‚Æ°E“Vˆä”»’è---
-	enemyPosition.y += enemyVelocity.y * FRAME_TIME;
-
-	bool isGrounded = false;
-
-	if (MapCheckCollision(
-		enemyPosition,
-		enemyScale,
-		hitPosition,
-		hitSize,
-		hitTileID)
-		|| HitTestBody(
-		enemyPosition,
-		collisionScaleX,
-		hitPosition,
-		hitSize))
-	{
-		// —‰º’†‚É°‚ÖÕ“Ë
-		if (enemyVelocity.y < 0.0f)
-		{
-			enemyPosition.y =
-				hitPosition.y
-				+ hitSize.y / 2.0f
-				+ enemyScale.y / 2.0f;
-
-			isGrounded = true;
-		}
-		// ã¸’†‚É“Vˆä‚ÖÕ“Ë
-		else if (enemyVelocity.y > 0.0f)
-		{
-			enemyPosition.y =
-				hitPosition.y
-				- hitSize.y / 2.0f
-				- enemyScale.y / 2.0f;
-		}
-
-		enemyVelocity.y = 0.0f;
-	}
-
-
-	SetPos(enemyPosition);
-	SetVelocity(enemyVelocity);
-	SetDirection(enemyDirection);
-	SetIsGround(isGrounded);
+	UpdateBehavior();
+	UpdateCollision();
 }
 
-
-void Enemy::CrowUpdate()
+// ƒvƒŒƒCƒ„[‚Æ‚Ì“–‚½‚è”»’è
+void Enemy::UpdateCollision()
 {
 	Player* player = GetPlayer();
-
-	if (player == nullptr)
-	{
-		return;
-	}
+	if (!player)return;
 
 	XMFLOAT2 enemyPosition = GetPos();
+	XMFLOAT2 enemyScale = GetScale();
 
-	switch (GetState())
+
+	bool collision = ((enemyPosition.x - (enemyScale.x / 2) < (player->GetPos().x + (player->GetScale().x / 2))) &&
+		(enemyPosition.x + (enemyScale.x / 2) > (player->GetPos().x - (player->GetScale().x / 2))) &&
+		(enemyPosition.y - (enemyScale.y / 2) < (player->GetPos().y + (player->GetScale().y / 2))) &&
+		(enemyPosition.y + (enemyScale.y / 2) > (player->GetPos().y - (player->GetScale().y / 2))));
+	if (collision)
 	{
-	case IDLE:
-	{
-		const float radiusX = m_radiusX;
-		const float radiusY = m_radiusY;
-		const float speed = m_speed;
+		SetColor(XMFLOAT4{ 1.0f, 0.0f, 0.0f, 1.0f });// G‚ê‘±‚¯‚Ä‚¢‚éŒÀ‚èÀs
 
-		// ==============================
-		// ‘È‰~ˆÚ“®‚Ì‰Šúİ’è
-		// ==============================
-
-		if (!m_ellipseInitialized)
+		if (m_contactTrigger == false) // ÚG‚µ‚½‚Æ‚«‚P‰ñ
 		{
-			m_ellipseCenter.x = enemyPosition.x - sinf(m_ellipseStartAngle) * radiusX;
+			SetColor(XMFLOAT4{ 0.0f, 0.0f, 1.0f, 1.0f });
 
-			m_ellipseCenter.y = enemyPosition.y - cosf(m_ellipseStartAngle) * radiusY;
-
-			m_ellipseAngle = m_ellipseStartAngle;
-
-			m_ellipseInitialized = true;
-		}
-
-
-		// ==============================
-		// ‘È‰~ˆÚ“®
-		// ==============================
-
-		XMFLOAT2 previousPosition = enemyPosition;
-
-		enemyPosition.x = m_ellipseCenter.x + sinf(m_ellipseAngle) * radiusX;
-
-		enemyPosition.y = m_ellipseCenter.y + cosf(m_ellipseAngle) * radiusY;
-
-		m_ellipseAngle += speed;
-
-		SetPos(enemyPosition);
-
-
-		// ==============================
-		// Œü‚«
-		// ==============================
-
-		if (previousPosition.x < enemyPosition.x)
-		{
-			SetDirection(1.0f);
-		}
-		else if (previousPosition.x > enemyPosition.x)
-		{
-			SetDirection(-1.0f);
-		}
-
-
-		// ==============================
-		// ƒN[ƒ‹ƒ^ƒCƒ€
-		// ==============================
-
-		if (m_birdAttackCooldown > 0.0f)
-		{
-			m_birdAttackCooldown -= FRAME_TIME;
-
-			if (m_birdAttackCooldown < 0.0f)
+			if ((player->GetWater() - 10.0f) > 0.0f)
 			{
-				m_birdAttackCooldown = 0.0f;
-			}
-		}
-
-
-		// ==============================
-		// ƒvƒŒƒCƒ„[ŒŸ’m
-		// ==============================
-
-		if (m_birdAttackCooldown <= 0.0f)
-		{
-			XMFLOAT2 playerPosition = player->GetPos();
-
-			float distanceX = playerPosition.x - enemyPosition.x;
-
-			float distanceY = playerPosition.y - enemyPosition.y;
-
-			float distance = sqrtf(
-				distanceX * distanceX +
-				distanceY * distanceY
-			);
-
-			if (distance <= BIRD_DETECTION_RANGE)
-			{
-				m_birdAttackStartPos = enemyPosition;
-				m_birdAttackTargetPos = playerPosition;
-
-				m_birdReturning = false;
-
-				SetState(MOVE);
-			}
-		}
-
-		break;
-	}
-
-
-	case MOVE:
-	{
-		if (m_dirdAtkBeforeColldown >= 60)
-		{
-
-			// ==============================
-			// –Ú“I’nŒˆ’è
-			// ==============================
-
-			XMFLOAT2 destination;
-
-			if (!m_birdReturning)
-			{
-				destination = m_birdAttackTargetPos;
+				player->SetWater(player->GetWater() - 10.0f);// …•ª’lŒ¸­
 			}
 			else
 			{
-				destination = m_birdAttackStartPos;
+				player->SetWater(0.0f);
 			}
 
-
-			// ==============================
-			// –Ú“I’n‚Ö‚Ì‹——£
-			// ==============================
-
-			float distanceX = destination.x - enemyPosition.x;
-
-			float distanceY = destination.y - enemyPosition.y;
-
-			float distance = sqrtf(
-				distanceX * distanceX +
-				distanceY * distanceY);
-
-
-			// ==============================
-			// –Ú“I’n‚É“’…
-			// ==============================
-
-			if (distance <= BIRD_RETURN_DISTANCE)
-			{
-				// “Ëiæ‚É“’…‚µ‚½
-				if (!m_birdReturning)
-				{
-					m_birdReturning = true;
-				}
-
-				// “ËiŠJn’n“_‚É–ß‚Á‚½
-				else
-				{
-					SetPos(m_birdAttackStartPos);
-
-					m_birdReturning = false;
-
-					m_birdAttackCooldown = BIRD_ATTACK_COOLDOWN;
-
-					m_dirdAtkBeforeColldown = 0.0f;
-
-					SetState(IDLE);
-				}
-
-				break;
-			}
-
-
-			// ==============================
-			// –Ú“I’n‚Ö‚Ì•ûŒü
-			// ==============================
-
-			XMFLOAT2 moveDirection
-			{
-				distanceX / distance,
-				distanceY / distance
-			};
-
-
-			// ==============================
-			// Ÿ‚ÌˆÊ’u
-			// ==============================
-
-			XMFLOAT2 nextPosition
-			{
-				enemyPosition.x +
-				moveDirection.x *
-				BIRD_ATTACK_SPEED *
-				FRAME_TIME,
-
-				enemyPosition.y +
-				moveDirection.y *
-				BIRD_ATTACK_SPEED *
-				FRAME_TIME
-			};
-
-
-			// ==============================
-			// “Ëi’†‚Ì“–‚½‚è”»’è
-			// ==============================
-
-
-			if (!m_birdReturning)
-			{
-				XMFLOAT2 hitPosition{};
-				XMFLOAT2 hitSize{};
-				int hitTileID = 0;
-
-				bool hitBody = HitTestBody(
-					nextPosition, GetScale(),
-					hitPosition, hitSize
-				);
-
-				bool hitMap = MapCheckCollision(
-					nextPosition,
-					GetScale(),
-					hitPosition,
-					hitSize,
-					hitTileID
-				);
-
-				if (hitMap || hitBody)
-				{
-					// “Ëi‚ğ’†’f‚µ‚Ä‹AŠÒó‘Ô‚Ö
-					m_birdReturning = true;
-
-					break;
-				}
-			}
-
-
-			// ==============================
-			// Œü‚«
-			// ==============================
-
-			if (moveDirection.x > 0.0f)
-			{
-				SetDirection(1.0f);
-			}
-			else if (moveDirection.x < 0.0f)
-			{
-				SetDirection(-1.0f);
-			}
-
-
-			// ==============================
-			// ˆÚ“®
-			// ==============================
-
-			SetPos(nextPosition);
-
-			break;
-		}
-		else
-		{
-			m_dirdAtkBeforeColldown++;
+			m_contactTrigger = true;
 		}
 	}
+	else
+	{
+		SetColor(XMFLOAT4{ 1.0f, 1.0f, 1.0f, 1.0f });
+		m_contactTrigger = false;
 	}
 }
+
+
+
