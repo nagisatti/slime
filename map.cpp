@@ -66,21 +66,24 @@ int breakCeilingCheckTimer = 0;// プレイヤーを調べる間隔タイマー
 float shakeCeiling = 0.0f;
 const int BREAK_CEILING_CHECK_INTERVAL = 180;// 10フレームに1回、近くにいるか確認
 const int SHAKE_CEILING_INTERVAL = 160;// 落下20フレーム前から振動
-const float SHAKE_CEILING_POWER = 0.050f;// 振動幅
-const float SHAKE_CEILING_SPEED = 1.5f;// 振動速度
-const float BREAK_CEILING_RANGE_X =// 落下検知横
+const float SHAKE_CEILING_POWER = 0.050f;// 落下ブロック振動幅
+const float SHAKE_CEILING_SPEED = 1.5f;// 落下ブロック振動速度
+const float BREAK_CEILING_RANGE_X =// 落下ブロック落下検知横
 TILE_SIZE * 2.0f;
-const float BREAK_CEILING_RANGE_Y =// 落下検知下
+const float BREAK_CEILING_RANGE_Y =// 落下ブロック落下検知下
 TILE_SIZE * 4.0f;
 const float BREAK_CEILING_GRAVITY = 0.0025f;// 落下時の重力
 const float BREAK_CEILING_MAX_SPEED = 0.1f;// 最大落下速度
 const float BREAK_CEILING_DAMAGE = 10.0f;// プレイヤーに与えるダメージ
+
+
 
 //*****************************************************************************
 // 関数初期化
 //*****************************************************************************
 // プレイヤー感知
 bool PlayerSensing(XMFLOAT2 playerPos, XMFLOAT2 blockPos);
+bool PlayerSensing(XMFLOAT2 playerPos, XMFLOAT2 blockPos, XMFLOAT4 sensingRange);
 
 //*****************************************************************************
 // 初期化
@@ -642,6 +645,15 @@ bool MapSaveCSV(const char* filename)
 	return file.good();
 }
 
+// 落下ブロックの落下検知範囲
+XMFLOAT4 CeilngSensingRange()
+{
+	//左マイナス　右プラス
+	//上マイナス　下プラス
+	return XMFLOAT4{ -BREAK_CEILING_RANGE_X, BREAK_CEILING_RANGE_X,	//横方向
+						0.0f, BREAK_CEILING_RANGE_Y };				//縦方向
+}
+
 // プレイヤー感知
 bool PlayerSensing(XMFLOAT2 playerPos, XMFLOAT2 blockPos)
 {
@@ -669,17 +681,45 @@ bool PlayerSensing(XMFLOAT2 playerPos, XMFLOAT2 blockPos)
 	{
 		return false;
 	}
-	
-
-	//if ((distanceX > BREAK_CEILING_RANGE_X) ||// 横方向の範囲外
-	//	(distanceY < 0.0f) ||// プレイヤーがブロックより上にいる
-	//	(distanceY > BREAK_CEILING_RANGE_Y))// 下方向の検知距離より遠い
-	//{
-	//	return true;
-	//}
 
 	return true;// 全て該当しないなら感知範囲内
-};
+}
+
+bool PlayerSensing(XMFLOAT2 playerPos, XMFLOAT2 blockPos, XMFLOAT4 sensingRange)
+{
+	// プレイヤーがブロックより右なら正になる
+	float distanceX = blockPos.x - playerPos.x;
+
+	// プレイヤーがブロックより下なら正になる
+	float distanceY = blockPos.y - playerPos.y;
+
+
+	// 左方向の範囲外
+	if (distanceX < sensingRange.x)
+	{
+		return false;
+	}
+
+	// 右方向の範囲外
+	if (distanceX > sensingRange.y)
+	{
+		return false;
+	}
+
+	// 上方向の範囲外
+	if (distanceY < sensingRange.z)
+	{
+		return false;
+	}
+
+	// 下方向の範囲外
+	if (distanceY > sensingRange.w)
+	{
+		return false;
+	}
+
+	return true;// 全て該当しないなら感知範囲内
+}
 
 void BreakCeilingUpdate()
 {
@@ -727,12 +767,13 @@ void BreakCeilingUpdate()
 					startPos.y - y * TILE_SIZE
 				};
 
-
-				if (!PlayerSensing(playerPosition, blockPosition))
+				// プレイヤー感知
+				if (!PlayerSensing(playerPosition, blockPosition, CeilngSensingRange()))
 				{
 					continue;
 				}
 
+				//PlayerSensing(GetPlayer()->GetPos(), blockPosition);// <-これ？
 				// ==========================================
 				// 落下ブロックを作成
 				// ==========================================

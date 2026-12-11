@@ -55,6 +55,7 @@ public:
 	XMFLOAT4 col;
 	int txt;
 
+	XMFLOAT2 GetPos() { return pos; }
 };
 
 class FALL_BLOCK
@@ -102,12 +103,11 @@ bool LoadMapCSV(const char* filename);
 
 const std::vector<TILE>& GetTiles();
 
-
+// 落下ブロックの落下してる最中用
 void BreakCeilingUpdate();
 void BreakCeilingDraw();
 
-bool CheckFallBlockDamage(
-	const DirectX::XMFLOAT2& playerPos,
-	const DirectX::XMFLOAT2& playerSize);
+// 落下ブロックの落下検知範囲
+XMFLOAT4 CeilngSensingRange();
 
 #endif // !MAP_H#pragma once
