@@ -94,8 +94,8 @@ void Dog::UpdateBehavior()
 		enemyScale,
 		hitPosition,
 		hitSize,
-		hitTileID)
-		|| HitTestBody(
+		hitTileID)|| 
+		HitTestBody(
 			enemyPosition,
 			collisionScaleX,
 			hitPosition,
@@ -139,11 +139,8 @@ void Dog::Draw()
 	Direct3D_GetDeviceContext()->PSSetShaderResources(0, 1, &texture);
 
 	XMFLOAT2 scale = GetScale();
-
 	scale.x *= GetDirection();
 	scale.y *= -1.0;
-
-
 
 	DrawSpriteEx(
 		GetPos(),

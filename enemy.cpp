@@ -3,7 +3,7 @@
 *    エネミーの種類別の動き・状態。
 *
 *    作成者 佐藤  変更日 2026/12/07
-*    更新者 なし  変更日 2026/00/00
+*    更新者 アキ  変更日 2026/12/11
 *
 *
 //======================================================================================*/
@@ -40,9 +40,7 @@ namespace
 
 	ID3D11Device* g_pDevice;
 	ID3D11DeviceContext* g_pContext;
-
 }
-
 //*****************************************************************************
 // 関数初期化
 //*****************************************************************************
@@ -59,7 +57,6 @@ namespace
 void EnemyInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 {
 	// エネミー共通リソース初期化
-
 	g_pDevice = pDevice;
 	g_pContext = pContext;
 
@@ -83,7 +80,6 @@ void EnemyInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 void EnemyFinalize()
 {
 	// Enemy共通リソース解放
-
 	for (int i = 0; i < ENEMY_MAX; i++)
 	{
 		if (g_enemy[i] != nullptr)
@@ -160,7 +156,6 @@ Enemy* CreateEnemy(XMFLOAT2 position, ENEMY_TYPE type)
 		
 		return enemy;
 	}
-
 	// 空きがない
 	return nullptr;
 }
@@ -181,11 +176,6 @@ void DeleteEnemy(int index)
 }
 // 使うときは　DeleteEnemy(i);　等
 
-ID3D11ShaderResourceView* EnemyGetTexture()
-{
-	return g_Texture;
-}
-
 Enemy* const* GetEnemy()
 {
 	return g_enemy;
@@ -204,6 +194,10 @@ for (int i = 0; i < ENEMY_MAX; i++)
 
 */
 
+ID3D11ShaderResourceView* EnemyGetTexture()
+{
+	return g_Texture;
+}
 //*****************************************************************************
 // エネミーごとのUpdate派生
 //*****************************************************************************
