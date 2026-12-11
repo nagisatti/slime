@@ -3,7 +3,7 @@
 *    エネミーの種類・状態を表す型と、初期化・更新に使う関数を宣言する。
 *
 *    作成者 佐藤  変更日 2026/11/23
-*    更新者 なし  変更日 2026/00/00
+*    更新者 アキ  変更日 2026/12/11
 *
 *
 //======================================================================================*/
@@ -31,13 +31,8 @@ enum ENEMY_TYPE {
 	ENEMY_TYPE_MAX			// タイプ	最大（for用）
 };
 
-
-//--------------------計算する定数--------------------
-static constexpr float ENEMY_FRAME_TIME{ 1.0f / 60.0f };
-
 //--------------------最大エネミー数--------------------
 constexpr int ENEMY_MAX = 100;
-
 
 //*****************************************************************************
 // クラス
@@ -65,15 +60,10 @@ protected:
 	int m_animFrame = 0;// アニメーションフレーム
 	int m_animTimer = 0;// アニメーションタイマー
 
-
 public:
-
 	Enemy(XMFLOAT2 initialPos, float initialHp, ENEMY_TYPE type)
 		: Character(initialPos, initialHp), m_type(type) {
 	}
-	//Enemy(XMFLOAT2 initialPos, float initialHp, ENEMY_TYPE type)
-	//	: Character(initialPos, initialHp), m_type(type) {
-	//}
 	virtual ~Enemy() = default;
 	// １体ごと
 	virtual void Update();
