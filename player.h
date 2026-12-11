@@ -100,6 +100,7 @@ private:
 	XMFLOAT2 m_stretchDirection{ 0.0f, 0.0f }; // 伸ばす向きの保存
 
 	int m_texFrame{ 0 };//テクスチャ用の変数
+	int m_form{ -1 };//取得したアイテムに対応する変身状態
 
 	float m_trailTimer = 0.0f;//跡を出してからの経過時間
 
@@ -131,6 +132,7 @@ public:
 	XMFLOAT2 GetStretchStart() const { return m_stretchStart; }
 	XMFLOAT2 GetStretchTip() const { return m_stretchTip; }
 	int GetTexFrame() const { return m_texFrame; }
+  int GetForm() const { return m_form; }
 	XMFLOAT2 GetStretchDirection() const{ return m_stretchDirection; }
 	float GetTrailTimer() const { return m_trailTimer; }
 
@@ -160,7 +162,8 @@ public:
 	void SetCurLength(float length){ m_currentLength = (std::clamp)(length, 0.0f, m_maxLength); }
 	void SetStretchStart(const XMFLOAT2& pos) { m_stretchStart = pos; }
 	void SetStretchTip(const XMFLOAT2& pos) { m_stretchTip = pos; }
-	void SetTexFrame(const int texFrame) { m_texFrame = texFrame; }
+ void SetTexFrame(const int texFrame) { m_texFrame = texFrame; }
+	void SetForm(int form) { m_form = form; }
 	void SetStretchDirection(const XMFLOAT2& direction){ m_stretchDirection = direction; }
 	void SetTrailTimer(float timer) { m_trailTimer = timer; }
 };
@@ -172,6 +175,8 @@ void PlayerInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext);
 void PlayerFinalize();
 void PlayerUpdate();
 void PlayerDraw();
+   void PlayerTransform(int itemType);
+	void PlayerClearTransform();
 bool HitTestBody(const XMFLOAT2& pos, const XMFLOAT2& size, XMFLOAT2& hitPos, XMFLOAT2& hitSize);
 
 const XMFLOAT2& PlayerGetPos();

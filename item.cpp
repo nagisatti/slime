@@ -141,7 +141,6 @@ void Item::Update()
 		if (contactTrigger == false) // ÚG‚µ‚½‚Æ‚«‚P‰ñ
 		{
 			SetColor(XMFLOAT4{ 0.0f, 0.0f, 1.0f, 1.0f });
-
 			if (player->GetWater() != player->GetMaxWater())
 			{
 				if ((player->GetWater() + 20.0f) < player->GetMaxWater())
