@@ -2,7 +2,7 @@
 *  ・player.cpp
 *    プレイヤーの動きや状態を書いてる
 *
-*    作成者 大塚  変更日 2026/12/04
+*    作成者 大塚  変更日 2026/12/12
 *    更新者 三代川  変更日 2026/12/11
 *    更新者 アキ  変更日 2026/12/03
 *
@@ -112,6 +112,7 @@ static ID3D11ShaderResourceView* g_waterTexture = nullptr;
 static ID3D11ShaderResourceView* g_waterFillTexture = nullptr;
 
 static ID3D11ShaderResourceView* g_stretchTexture = nullptr;
+static ID3D11ShaderResourceView* g_stretchVerticalTexture = nullptr;
 
 static	ID3D11Device* g_pDevice = NULL;
 static	ID3D11DeviceContext* g_pContext = NULL;
@@ -242,10 +243,21 @@ void PlayerInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 	// 伸びた体のテクスチャ
 	metadata = {};
 	image.Release();
-	hr = LoadFromWICFile(L"asset\\texture\\nobi.png", WIC_FLAGS_NONE, &metadata, image);
+	hr = LoadFromWICFile(L"asset\\texture\\nobi_02.png", WIC_FLAGS_NONE, &metadata, image);
 	if (SUCCEEDED(hr))
 	{
 		CreateShaderResourceView(Direct3D_GetDevice(), image.GetImages(), image.GetImageCount(), metadata, &g_stretchTexture);
+	}
+	
+	// 縦に伸ばす体のテクスチャ
+	metadata = {};
+	image.Release();
+
+	hr = LoadFromWICFile(L"asset\\texture\\03.png",WIC_FLAGS_NONE, &metadata, image);
+
+	if (SUCCEEDED(hr))
+	{
+		CreateShaderResourceView(Direct3D_GetDevice(),image.GetImages(),image.GetImageCount(),metadata,&g_stretchVerticalTexture);
 	}
 
 	// 跡のテクスチャ（伸びのテクスチャと同じなので後ほど消す）
@@ -270,12 +282,13 @@ void PlayerFinalize()
 
 	//テクスチャの開放
 	SAFE_RELEASE(g_playerTexture);
-  SAFE_RELEASE(g_playerJumpTexture);
+    SAFE_RELEASE(g_playerJumpTexture);
 	SAFE_RELEASE(g_formTexture);
 	SAFE_RELEASE(g_effectTexture);
 	SAFE_RELEASE(g_waterTexture);
 	SAFE_RELEASE(g_waterFillTexture);
 	SAFE_RELEASE(g_stretchTexture);
+	SAFE_RELEASE(g_stretchVerticalTexture);
 }
 
 void PlayerTransform(int itemType)
@@ -524,6 +537,53 @@ static void DrawStretchBody(const XMFLOAT2& start, const XMFLOAT2& tip, const XM
 	XMFLOAT2 direction{ dx / length, dy / length };
 	// 縦向きかどうかを判断
 	bool ver = std::abs(dy) > std::abs(dx);
+
+	if (ver)
+	{
+		Direct3D_GetDeviceContext()->PSSetShaderResources(0, 1, &g_stretchVerticalTexture);
+
+		const bool up = dy > 0.0f;
+		const float sign = up ? 1.0f : -1.0f;
+		const float capHeight = size.y * 0.5f;
+
+		// 上段の画像を使用。上下方向はUVで合わせる
+		auto drawPart = [&](XMFLOAT2 pos, float height,
+			float uMin, float uMax)
+			{
+				DrawSpriteUV(
+					pos,
+					XMFLOAT2{ size.x, height },
+					COLOR_PLAYER,
+					XMFLOAT2{ uMin, up ? 0.0f : 1.0f / 3.0f },
+					XMFLOAT2{ uMax, up ? 1.0f / 3.0f : 0.0f },
+					0.0f
+				);
+			};
+
+		// 根元：画像の右
+		drawPart(
+			XMFLOAT2{start.x,start.y - sign * capHeight * 0.5f},
+			capHeight,
+			2.0f / 3.0f, 1.0f
+		);
+
+		// 胴体：画像の中央。ここだけ伸ばす
+		drawPart(
+			XMFLOAT2{(start.x + tip.x) * 0.5f,(start.y + tip.y) * 0.5f},
+			length,
+			1.0f / 3.0f, 2.0f / 3.0f
+		);
+
+		// 先端・顔：画像の左
+		drawPart(
+			XMFLOAT2{tip.x,tip.y + sign * capHeight * 0.5f},
+			capHeight,
+			0.0f, 1.0f / 3.0f
+		);
+
+		return;
+	}
+
 	// 縦じゃないかつ伸びてる
 	bool left = !ver && dx < 0.0f;
 
@@ -543,33 +603,24 @@ static void DrawStretchBody(const XMFLOAT2& start, const XMFLOAT2& tip, const XM
 				pos,
 				XMFLOAT2{ width, thickness },
 				COLOR_PLAYER,
-				XMFLOAT2{ left ? uMax : uMin, 1.0f / 3.0f },
-				XMFLOAT2{ left ? uMin : uMax, 2.0f / 3.0f },
+				XMFLOAT2{ left ? uMax : uMin, 2.0f / 3.0f },
+				XMFLOAT2{ left ? uMin : uMax, 1.0f },
 				rotation
 			);
 		};
 
 	drawPart(
-		XMFLOAT2{
-			start.x - direction.x * capWidth * 0.5f,
-			start.y - direction.y * capWidth * 0.5f
-		},
+		XMFLOAT2{start.x - direction.x * capWidth * 0.5f,start.y - direction.y * capWidth * 0.5f},
 		capWidth, 0.0f, 1.0f / 3.0f
 	);
 
 	drawPart(
-		XMFLOAT2{
-			(start.x + tip.x) * 0.5f,
-			(start.y + tip.y) * 0.5f
-		},
+		XMFLOAT2{(start.x + tip.x) * 0.5f,(start.y + tip.y) * 0.5f},
 		length, 1.0f / 3.0f, 2.0f / 3.0f
 	);
 
 	drawPart(
-		XMFLOAT2{
-			tip.x + direction.x * capWidth * 0.5f,
-			tip.y + direction.y * capWidth * 0.5f
-		},
+		XMFLOAT2{tip.x + direction.x * capWidth * 0.5f,tip.y + direction.y * capWidth * 0.5f},
 		capWidth, 2.0f / 3.0f, 1.0f
 	);
 }
