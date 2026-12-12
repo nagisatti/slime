@@ -86,8 +86,7 @@ XMFLOAT4 ceilngSensingRange = { -BREAK_CEILING_RANGE_X, BREAK_CEILING_RANGE_X,	/
 // 関数初期化
 //*****************************************************************************
 // プレイヤー感知
-bool PlayerSensing(XMFLOAT2 playerPos, XMFLOAT2 blockPos);
-bool PlayerSensing(XMFLOAT2 playerPos, XMFLOAT2 blockPos, XMFLOAT4 sensingRange);
+int PlayerSensing(XMFLOAT2 playerPos, XMFLOAT2 playerSize, XMFLOAT2 blockPos, XMFLOAT2 blockSize);
 
 //*****************************************************************************
 // 初期化
@@ -649,80 +648,39 @@ bool MapSaveCSV(const char* filename)
 	return file.good();
 }
 
-// 落下ブロックの落下検知範囲
-XMFLOAT4 CeilngSensingRange()
+int PlayerSensing(XMFLOAT2 playerPos, XMFLOAT2 playerSize, XMFLOAT2 blockPos, XMFLOAT2 blockSize)
 {
-	//左マイナス　右プラス
-	//上マイナス　下プラス
-	return XMFLOAT4{ -BREAK_CEILING_RANGE_X, BREAK_CEILING_RANGE_X,	//横方向
-						0.0f, BREAK_CEILING_RANGE_Y };				//縦方向
-}
+	// プレイヤーの範囲
+	float playerLeft = playerPos.x - playerSize.x / 2.0f;
+	float playerRight = playerPos.x + playerSize.x / 2.0f;
+	float playerTop = playerPos.y + playerSize.y / 2.0f;
+	float playerBottom = playerPos.y - playerSize.y / 2.0f;
+	// ブロックの範囲
+	float blockLeft = blockPos.x - blockSize.x / 2.0f;
+	float blockRight = blockPos.x + blockSize.x / 2.0f;
+	float blockTop = blockPos.y + blockSize.y / 2.0f;
+	float blockBottom = blockPos.y - blockSize.y / 2.0f;
+	// 左右の判定
+	bool left = playerRight < blockLeft;
+	bool right = playerLeft > blockRight;
 
-// プレイヤー感知
-bool PlayerSensing(XMFLOAT2 playerPos, XMFLOAT2 blockPos)
-{
-	// プレイヤーとの距離
-	float distanceX = fabsf(playerPos.x - blockPos.x);
+	// 上下の判定
+	bool up = playerBottom > blockTop;
+	bool down = playerTop < blockBottom;
 
-	// プレイヤーがブロックより下なら正になる
-	float distanceY = blockPos.y - playerPos.y;
-
-	
-	// 横方向の範囲外
-	if ((distanceX > BREAK_CEILING_RANGE_X))
-	{
-		return false;
-	}
-
-	// プレイヤーがブロックより上にいる
-	if (distanceY < 0.0f)
-	{
-		return false;
-	}
-
-	// 下方向の検知距離より遠い
-	if (distanceY > BREAK_CEILING_RANGE_Y)
-	{
-		return false;
-	}
-
-	return true;// 全て該当しないなら感知範囲内
-}
-
-bool PlayerSensing(XMFLOAT2 playerPos, XMFLOAT2 blockPos, XMFLOAT4 sensingRange)
-{
-	// プレイヤーがブロックより右なら正になる
-	float distanceX = blockPos.x - playerPos.x;
-
-	// プレイヤーがブロックより下なら正になる
-	float distanceY = blockPos.y - playerPos.y;
-
-
-	// 左方向の範囲外
-	if (distanceX < sensingRange.x)
-	{
-		return false;
-	}
-
-	// 右方向の範囲外
-	if (distanceX > sensingRange.y)
-	{
-		return false;
-	}
-
-	// 上方向の範囲外
-	if (distanceY < sensingRange.z)
-	{
-		return false;
-	}
-
-	// 下方向の範囲外
-	if (distanceY > sensingRange.w)
-	{
-		return false;
-	}
-
-	return true;// 全て該当しないなら感知範囲内
+	// 斜め方向
+	if (left && up)    return 5; // 左上
+	if (right && up)   return 6; // 右上
+	if (left && down)  return 7; // 左下
+	if (right && down) return 8; // 右下
+	// 左右
+	if (left)  return 1;
+	if (right) return 2;
+	// 上下
+	if (up)   return 3;
+	if (down) return 4;
+	// どの方向にも該当しない = 重なっている
+	return 9;
 }
 
 void BreakCeilingUpdate()
@@ -772,7 +730,7 @@ void BreakCeilingUpdate()
 				};
 
 				// プレイヤー感知
-				if (!PlayerSensing(playerPosition, blockPosition, ceilngSensingRange))
+				if (PlayerSensing(playerPosition, playerScale, blockPosition, XMFLOAT2{ TILE_SIZE, TILE_SIZE }) != 4)
 				{
 					continue;
 				}
