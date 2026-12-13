@@ -62,6 +62,24 @@ XMFLOAT2 startPos;
 //落ちるブロック
 std::vector<FALL_BLOCK> FallBlocks;
 
+// 動く岩
+struct MOVING_ROCK
+{
+	XMFLOAT2 pos;
+	XMFLOAT2 size;
+};
+
+static std::vector<MOVING_ROCK> movingRocks;
+static constexpr float MOVING_ROCK_COLLISION_SCALE = 1.0f;
+// 岩の下側をどれだけ当たり判定から外すか。値を大きくすると下側がすり抜けやすくなる。
+static constexpr float MOVING_ROCK_BOTTOM_COLLISION_INSET = 0.5f;
+
+static void MovingRockUpdate();
+static void MovingRockDraw();
+static void GetMovingRockCollisionBox(const MOVING_ROCK& rock, XMFLOAT2& collisionPos, XMFLOAT2& collisionSize);
+static bool MapCheckTileCollision(const DirectX::XMFLOAT2& pos, const DirectX::XMFLOAT2& size,
+	DirectX::XMFLOAT2& hitPos, DirectX::XMFLOAT2& hitSize, int& hitTileID);
+
 int breakCeilingCheckTimer = 0;// プレイヤーを調べる間隔タイマー
 float shakeCeiling = 0.0f;
 const int BREAK_CEILING_CHECK_INTERVAL = 180;// 10フレームに1回、近くにいるか確認
@@ -113,6 +131,12 @@ void MapInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 	}
 
 	MapRebuild();
+
+	movingRocks.clear();
+	movingRocks.push_back({
+		XMFLOAT2{ startPos.x + TILE_SIZE * 4.0f, startPos.y - TILE_SIZE * 2.0f },
+		XMFLOAT2{ TILE_SIZE, TILE_SIZE }
+	});
 	
 }
 
@@ -142,6 +166,7 @@ void MapUpdate()
 	if (!editMode)
 	{
 		BreakCeilingUpdate();
+       MovingRockUpdate();
 	}
 
 	/*	エディタ－操作*/ {
@@ -302,6 +327,7 @@ void MapDraw()
 
 	// 落下中の脆い天井を描画
 	BreakCeilingDraw();
+	MovingRockDraw();
 
 	if (editMode&&showPreview)
 	{
@@ -314,6 +340,84 @@ void MapDraw()
 	}
 }
 
+//*****************************************************************************
+// 伸びた体で押せる岩の更新
+//*****************************************************************************
+static void GetMovingRockCollisionBox(const MOVING_ROCK& rock, XMFLOAT2& collisionPos, XMFLOAT2& collisionSize)
+{
+	collisionSize = XMFLOAT2{
+		rock.size.x * MOVING_ROCK_COLLISION_SCALE,
+		(std::max)(0.01f, rock.size.y * MOVING_ROCK_COLLISION_SCALE - MOVING_ROCK_BOTTOM_COLLISION_INSET)
+	};
+
+	// 上端を維持したまま、下端だけを上へ移動する。
+	collisionPos = XMFLOAT2{
+		rock.pos.x,
+		rock.pos.y + MOVING_ROCK_BOTTOM_COLLISION_INSET * 0.5f
+	};
+}
+
+static void MovingRockUpdate()
+{
+	Player* player = GetPlayer();
+ if (player == nullptr || player->GetState() != Player::WATERMOVE ||
+		player->GetCurLength() <= 0.0f)
+	{
+		return;
+	}
+
+    const XMFLOAT2 stretchStart = player->GetStretchStart();
+	const XMFLOAT2 stretchTip = player->GetStretchTip();
+	const XMFLOAT2 playerSize = player->GetSize();
+	const XMFLOAT2 collisionCenter{
+		(stretchStart.x + stretchTip.x) * 0.5f,
+		(stretchStart.y + stretchTip.y) * 0.5f
+	};
+	const XMFLOAT2 collisionSize{
+		std::abs(stretchTip.x - stretchStart.x) + playerSize.x,
+		std::abs(stretchTip.y - stretchStart.y) + playerSize.y
+	};
+	const XMFLOAT2 pushDirection = player->GetStretchDirection();
+
+	for (MOVING_ROCK& rock : movingRocks)
+	{
+       XMFLOAT2 rockCollisionPos{};
+		XMFLOAT2 rockCollisionSize{};
+		GetMovingRockCollisionBox(rock, rockCollisionPos, rockCollisionSize);
+
+     if (!CheckBoxCollider(collisionCenter, rockCollisionPos, collisionSize, rockCollisionSize))
+		{
+			continue;
+		}
+
+		const XMFLOAT2 nextPosition{
+			rock.pos.x + pushDirection.x * 0.08f,
+			rock.pos.y + pushDirection.y * 0.08f
+		};
+		XMFLOAT2 hitPos{};
+		XMFLOAT2 hitSize{};
+		int hitTileID = 0;
+
+        if (!MapCheckTileCollision(nextPosition, rockCollisionSize, hitPos, hitSize, hitTileID))
+		{
+			rock.pos = nextPosition;
+		}
+	}
+}
+
+//*****************************************************************************
+// 動く岩の描画
+//*****************************************************************************
+static void MovingRockDraw()
+{
+	g_pContext->PSSetShaderResources(0, 1, &g_Texture);
+
+	for (const MOVING_ROCK& rock : movingRocks)
+	{
+		DrawSpriteAq(rock.pos, rock.size,
+			XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f), STONE - 1, 4, 4);
+	}
+}
 
 void SetTile(int x, int y, int tileID)
 {
@@ -357,7 +461,7 @@ bool TileIsSolid(int tileID)
 	}
 }
 
-bool MapCheckCollision(const DirectX::XMFLOAT2& pos, const DirectX::XMFLOAT2& size, DirectX::XMFLOAT2& hitPos, DirectX::XMFLOAT2& hitSize, int& hitTileID)
+static bool MapCheckTileCollision(const DirectX::XMFLOAT2& pos, const DirectX::XMFLOAT2& size, DirectX::XMFLOAT2& hitPos, DirectX::XMFLOAT2& hitSize, int& hitTileID)
 {
 	hitTileID = 0; 
 
@@ -383,6 +487,32 @@ bool MapCheckCollision(const DirectX::XMFLOAT2& pos, const DirectX::XMFLOAT2& si
 			return true;
 		}
 	}
+	return false;
+}
+
+bool MapCheckCollision(const DirectX::XMFLOAT2& pos, const DirectX::XMFLOAT2& size, DirectX::XMFLOAT2& hitPos, DirectX::XMFLOAT2& hitSize, int& hitTileID)
+{
+	if (MapCheckTileCollision(pos, size, hitPos, hitSize, hitTileID))
+	{
+		return true;
+	}
+
+	for (const MOVING_ROCK& rock : movingRocks)
+	{
+       XMFLOAT2 rockCollisionPos{};
+		XMFLOAT2 rockCollisionSize{};
+		GetMovingRockCollisionBox(rock, rockCollisionPos, rockCollisionSize);
+
+       if (CheckBoxCollider(pos, rockCollisionPos, size, rockCollisionSize))
+		{
+          hitPos = rockCollisionPos;
+			hitSize = rockCollisionSize;
+          
+			hitTileID = 0;
+			return true;
+		}
+	}
+
 	return false;
 }
 
