@@ -69,7 +69,7 @@ void EnemyInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 	assert(g_Texture);//読み込み失敗時にダイアログを表示
 	
 	// エネミー作成
-	CreateEnemy(XMFLOAT2{ 4.0f, 1.0f }, MOLE);
+	CreateEnemy(XMFLOAT2{ 8.0f, -0.5f }, MOLE);
 	CreateEnemy(XMFLOAT2{ -4.0f, 2.0f }, DOG);
 	CreateEnemy(XMFLOAT2{ 58.0f, 5.0f }, CROW);
 	CreateEnemy(XMFLOAT2{ 58.0f, -2.0f }, DOG);
@@ -220,6 +220,15 @@ void Enemy::UpdateCollision()
 	XMFLOAT2 enemyPosition = GetPos();
 	XMFLOAT2 enemyScale = GetScale();
 
+	if (GetType() == MOLE)
+	{
+		Mole* mole = dynamic_cast<Mole*>(this);
+
+		if (mole != nullptr)
+		{
+			enemyPosition.y -= mole->GetBuriedDepth();
+		}
+	}
 
 	bool collision = ((enemyPosition.x - (enemyScale.x / 2) < (player->GetPos().x + (player->GetScale().x / 2))) &&
 		(enemyPosition.x + (enemyScale.x / 2) > (player->GetPos().x - (player->GetScale().x / 2))) &&
