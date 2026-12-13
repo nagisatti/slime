@@ -45,6 +45,8 @@ static constexpr float FRAME_TIME{ 1.0f / 60.0f };
 //１秒当たりのダッシュの速さ（距離 / 時間）
 static constexpr float PLAYER_DASH_SPEED{ PLAYER_DASH_LENGTH / PLAYER_DASH_TIME };
 
+static constexpr float TRANSFORM_TIME = 5.0f; // 変形する秒数
+
 //*****************************************************************************
 // 構造体
 //*****************************************************************************
@@ -104,8 +106,6 @@ private:
 
 	float m_trailTimer = 0.0f;//跡を出してからの経過時間
 
-
-
 	// 移動
 	//XMFLOAT2 move = { 10.0f , 5.0f };
 
@@ -132,7 +132,7 @@ public:
 	XMFLOAT2 GetStretchStart() const { return m_stretchStart; }
 	XMFLOAT2 GetStretchTip() const { return m_stretchTip; }
 	int GetTexFrame() const { return m_texFrame; }
-  int GetForm() const { return m_form; }
+    int GetForm() const { return m_form; }
 	XMFLOAT2 GetStretchDirection() const{ return m_stretchDirection; }
 	float GetTrailTimer() const { return m_trailTimer; }
 
@@ -148,8 +148,6 @@ public:
 		};
 	}
 
-
-
 	void SetState(STATE state) { m_state = state; }
 	void SetVelocity(const XMFLOAT2& velocity) { m_velocity = velocity; }
 	void SetScale(const XMFLOAT2& scale) { m_scale = scale; }
@@ -162,7 +160,7 @@ public:
 	void SetCurLength(float length){ m_currentLength = (std::clamp)(length, 0.0f, m_maxLength); }
 	void SetStretchStart(const XMFLOAT2& pos) { m_stretchStart = pos; }
 	void SetStretchTip(const XMFLOAT2& pos) { m_stretchTip = pos; }
- void SetTexFrame(const int texFrame) { m_texFrame = texFrame; }
+    void SetTexFrame(const int texFrame) { m_texFrame = texFrame; }
 	void SetForm(int form) { m_form = form; }
 	void SetStretchDirection(const XMFLOAT2& direction){ m_stretchDirection = direction; }
 	void SetTrailTimer(float timer) { m_trailTimer = timer; }
@@ -175,9 +173,11 @@ void PlayerInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext);
 void PlayerFinalize();
 void PlayerUpdate();
 void PlayerDraw();
-   void PlayerTransform(int itemType);
-	void PlayerClearTransform();
+void PlayerTransform(int itemType);
+void PlayerClearTransform();
+bool PlayerTakeDamage(float damage);
 bool HitTestBody(const XMFLOAT2& pos, const XMFLOAT2& size, XMFLOAT2& hitPos, XMFLOAT2& hitSize);
+void PlayerCollectItem(int itemType);
 
 const XMFLOAT2& PlayerGetPos();
 Player* GetPlayer();

@@ -16,6 +16,7 @@
 #include "item.h"
 #include "background.h"
 #include "lighting.h"
+#include "mapEditor.h"
 
 static LIGHTOBJECT GlobalLight;
 

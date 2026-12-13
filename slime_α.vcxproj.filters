@@ -141,6 +141,18 @@
     <ClCompile Include="mole.cpp">
       <Filter>Game\Enemy</Filter>
     </ClCompile>
+    <ClCompile Include="mapEditor.cpp">
+      <Filter>Game\Map</Filter>
+    </ClCompile>
+    <ClCompile Include="breakCeiling.cpp">
+      <Filter>Game\Object</Filter>
+    </ClCompile>
+    <ClCompile Include="movingRock.cpp">
+      <Filter>Game\Object</Filter>
+    </ClCompile>
+    <ClCompile Include="waterGauge.cpp">
+      <Filter>Game\Player</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="camera.h">
@@ -234,6 +246,18 @@
     </ClInclude>
     <ClInclude Include="mole.h">
       <Filter>Game\Enemy</Filter>
+    </ClInclude>
+    <ClInclude Include="mapEditor.h">
+      <Filter>Game\Map</Filter>
+    </ClInclude>
+    <ClInclude Include="breakCeiling.h">
+      <Filter>Game\Object</Filter>
+    </ClInclude>
+    <ClInclude Include="movingRock.h">
+      <Filter>Game\Object</Filter>
+    </ClInclude>
+    <ClInclude Include="waterGauge.h">
+      <Filter>Game\Player</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

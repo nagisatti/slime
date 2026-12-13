@@ -132,6 +132,7 @@
   <ItemGroup>
     <ClCompile Include="Audio.cpp" />
     <ClCompile Include="background.cpp" />
+    <ClCompile Include="breakCeiling.cpp" />
     <ClCompile Include="camera.cpp" />
     <ClCompile Include="camera2d.cpp" />
     <ClCompile Include="collision.cpp" />
@@ -151,18 +152,22 @@
     <ClCompile Include="main.cpp" />
     <ClCompile Include="Manager.cpp" />
     <ClCompile Include="map.cpp" />
+    <ClCompile Include="mapEditor.cpp" />
     <ClCompile Include="model.cpp" />
     <ClCompile Include="mole.cpp" />
     <ClCompile Include="mouse.cpp" />
+    <ClCompile Include="movingRock.cpp" />
     <ClCompile Include="player.cpp" />
     <ClCompile Include="Result.cpp" />
     <ClCompile Include="shader.cpp" />
     <ClCompile Include="sprite.cpp" />
     <ClCompile Include="Title.cpp" />
+    <ClCompile Include="waterGauge.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Audio.h" />
     <ClInclude Include="background.h" />
+    <ClInclude Include="breakCeiling.h" />
     <ClInclude Include="camera.h" />
     <ClInclude Include="camera2d.h" />
     <ClInclude Include="character.h" />
@@ -183,14 +188,17 @@
     <ClInclude Include="lighting.h" />
     <ClInclude Include="Manager.h" />
     <ClInclude Include="map.h" />
+    <ClInclude Include="mapEditor.h" />
     <ClInclude Include="model.h" />
     <ClInclude Include="mole.h" />
     <ClInclude Include="mouse.h" />
+    <ClInclude Include="movingRock.h" />
     <ClInclude Include="player.h" />
     <ClInclude Include="Result.h" />
     <ClInclude Include="shader.h" />
     <ClInclude Include="sprite.h" />
     <ClInclude Include="Title.h" />
+    <ClInclude Include="waterGauge.h" />
   </ItemGroup>
   <ItemGroup>
     <None Include="asset\map\map.csv" />
