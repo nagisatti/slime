@@ -136,6 +136,8 @@
     <ClCompile Include="breakCeiling.cpp" />
     <ClCompile Include="camera.cpp" />
     <ClCompile Include="camera2d.cpp" />
+    <ClCompile Include="chibi.cpp" />
+    <ClCompile Include="chibiUI.cpp" />
     <ClCompile Include="collision.cpp" />
     <ClCompile Include="controller.cpp" />
     <ClCompile Include="crow.cpp" />
@@ -173,6 +175,8 @@
     <ClInclude Include="camera.h" />
     <ClInclude Include="camera2d.h" />
     <ClInclude Include="character.h" />
+    <ClInclude Include="chibi.h" />
+    <ClInclude Include="chibiUI.h" />
     <ClInclude Include="collision.h" />
     <ClInclude Include="controller.h" />
     <ClInclude Include="crow.h" />
