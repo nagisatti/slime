@@ -4,6 +4,7 @@
 *
 *    作成者 佐藤  変更日 2026/12/07
 *    更新者 アキ  変更日 2026/12/11
+*    更新者 大塚  変更日 2026/12/14
 *
 *
 //======================================================================================*/
@@ -230,34 +231,27 @@ void Enemy::UpdateCollision()
 		}
 	}
 
-	bool collision = ((enemyPosition.x - (enemyScale.x / 2) < (player->GetPos().x + (player->GetScale().x / 2))) &&
-		(enemyPosition.x + (enemyScale.x / 2) > (player->GetPos().x - (player->GetScale().x / 2))) &&
-		(enemyPosition.y - (enemyScale.y / 2) < (player->GetPos().y + (player->GetScale().y / 2))) &&
-		(enemyPosition.y + (enemyScale.y / 2) > (player->GetPos().y - (player->GetScale().y / 2))));
+	//bool collision = ((enemyPosition.x - (enemyScale.x / 2) < (player->GetPos().x + (player->GetScale().x / 2))) &&
+	//	(enemyPosition.x + (enemyScale.x / 2) > (player->GetPos().x - (player->GetScale().x / 2))) &&
+	//	(enemyPosition.y - (enemyScale.y / 2) < (player->GetPos().y + (player->GetScale().y / 2))) &&
+	//	(enemyPosition.y + (enemyScale.y / 2) > (player->GetPos().y - (player->GetScale().y / 2))));
+
+	bool collision = CheckBoxCollider(
+		enemyPosition,
+		player->GetPos(),
+		enemyScale,
+		player->GetSize()
+	);
+
 	if (collision)
 	{
-		SetColor(XMFLOAT4{ 1.0f, 0.0f, 0.0f, 1.0f });// 触れ続けている限り実行
+		SetColor(XMFLOAT4{ 1.0f, 0.0f, 0.0f, 1.0f });
 
-		if (m_contactTrigger == false) // 接触したとき１回
-		{
-			SetColor(XMFLOAT4{ 0.0f, 0.0f, 1.0f, 1.0f });
-
-			if ((player->GetWater() - 10.0f) > 0.0f)
-			{
-				player->SetWater(player->GetWater() - 10.0f);// 水分値減少
-			}
-			else
-			{
-				player->SetWater(0.0f);
-			}
-
-			m_contactTrigger = true;
-		}
+		PlayerTakeDamage(10.0f);
 	}
 	else
 	{
 		SetColor(XMFLOAT4{ 1.0f, 1.0f, 1.0f, 1.0f });
-		m_contactTrigger = false;
 	}
 }
 
