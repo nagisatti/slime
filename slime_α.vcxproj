@@ -132,6 +132,7 @@
   <ItemGroup>
     <ClCompile Include="Audio.cpp" />
     <ClCompile Include="background.cpp" />
+    <ClCompile Include="bat.cpp" />
     <ClCompile Include="breakCeiling.cpp" />
     <ClCompile Include="camera.cpp" />
     <ClCompile Include="camera2d.cpp" />
@@ -167,6 +168,7 @@
   <ItemGroup>
     <ClInclude Include="Audio.h" />
     <ClInclude Include="background.h" />
+    <ClInclude Include="bat.h" />
     <ClInclude Include="breakCeiling.h" />
     <ClInclude Include="camera.h" />
     <ClInclude Include="camera2d.h" />
