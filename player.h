@@ -3,7 +3,7 @@
 *    プレイヤーの状態を表す型と、初期化・更新に使う関数を宣言する。
 * 
 *    作成者 大塚  変更日 2026/11/26
-*    更新者 三代川  変更日 2026/11/30
+*    更新者 三代川  変更日 2026/12/14
 *   
 *
 //======================================================================================*/
@@ -34,8 +34,8 @@ static constexpr float PLAYER_DASH_CD{ 0.5f };//ダッシュのクールタイム
 
 //--------------------ジャンプ--------------------
 static constexpr float PLAYER_JUMP_HEIGHT{ 3.0f };//ジャンプの高さ
-static constexpr float PLAYER_JUMP_TIME{ 0.5f };//ジャンプの時間
-static constexpr float PLAYER_JUMP_SPEED{ 5.5f };//ジャンプの初速度
+static constexpr float PLAYER_JUMP_TIME{ 1.1f };//ジャンプの時間
+static constexpr float PLAYER_JUMP_SPEED{ 7.66f };//ジャンプの初速度
 
 //--------------------重力--------------------
 static constexpr float GRAVITY{ 9.8f };
