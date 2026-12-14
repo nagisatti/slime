@@ -129,6 +129,30 @@
     <ClCompile Include="GameOver.cpp">
       <Filter>Game\Scene\GameOver</Filter>
     </ClCompile>
+    <ClCompile Include="lighting.cpp">
+      <Filter>Game\Map</Filter>
+    </ClCompile>
+    <ClCompile Include="dog.cpp">
+      <Filter>Game\Enemy</Filter>
+    </ClCompile>
+    <ClCompile Include="crow.cpp">
+      <Filter>Game\Enemy</Filter>
+    </ClCompile>
+    <ClCompile Include="mole.cpp">
+      <Filter>Game\Enemy</Filter>
+    </ClCompile>
+    <ClCompile Include="mapEditor.cpp">
+      <Filter>Game\Map</Filter>
+    </ClCompile>
+    <ClCompile Include="breakCeiling.cpp">
+      <Filter>Game\Object</Filter>
+    </ClCompile>
+    <ClCompile Include="movingRock.cpp">
+      <Filter>Game\Object</Filter>
+    </ClCompile>
+    <ClCompile Include="waterGauge.cpp">
+      <Filter>Game\Player</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="camera.h">
@@ -211,6 +235,30 @@
     <ClInclude Include="GameOver.h">
       <Filter>Game\Scene\GameOver</Filter>
     </ClInclude>
+    <ClInclude Include="lighting.h">
+      <Filter>Game\Map</Filter>
+    </ClInclude>
+    <ClInclude Include="dog.h">
+      <Filter>Game\Enemy</Filter>
+    </ClInclude>
+    <ClInclude Include="crow.h">
+      <Filter>Game\Enemy</Filter>
+    </ClInclude>
+    <ClInclude Include="mole.h">
+      <Filter>Game\Enemy</Filter>
+    </ClInclude>
+    <ClInclude Include="mapEditor.h">
+      <Filter>Game\Map</Filter>
+    </ClInclude>
+    <ClInclude Include="breakCeiling.h">
+      <Filter>Game\Object</Filter>
+    </ClInclude>
+    <ClInclude Include="movingRock.h">
+      <Filter>Game\Object</Filter>
+    </ClInclude>
+    <ClInclude Include="waterGauge.h">
+      <Filter>Game\Player</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Audio.cpp" />
@@ -272,5 +320,11 @@
     <None Include="asset\map\map.csv">
       <Filter>Game\Map</Filter>
     </None>
+    <None Include="asset\map\maptest.csv">
+      <Filter>Game\Map</Filter>
+    </None>
+  </ItemGroup>
+  <ItemGroup>
+    <FxCompile Include="darkness_pixshader.hlsl" />
   </ItemGroup>
 </Project>

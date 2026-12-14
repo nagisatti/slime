@@ -17,7 +17,9 @@ struct Sprite2D
 //プロトタイプ宣言
 void DrawSprite(XMFLOAT2 pos, XMFLOAT2 size, XMFLOAT4 col);
 void DrawSpriteCrop(XMFLOAT2 pos, XMFLOAT2 size, XMFLOAT4 col, float texRight);
-void DrawSpriteEx(XMFLOAT2 pos, XMFLOAT2 size, XMFLOAT4 col, int bno, int wc, int hc);
+void DrawSpriteCropUV(XMFLOAT2 pos, XMFLOAT2 size, XMFLOAT4 col,
+ float texLeft, float texRight, float texTop, float texBottom);
+void DrawSpriteEx(XMFLOAT2 pos, XMFLOAT2 size, XMFLOAT4 col, int bno, int wc, int hc, float texW = 0.0f, float texH = 0.0f);
 void InitializeSprite();	//スプライト初期化
 void FinalizeSprite();	//スプライト終了
 void DrawSpriteScroll(XMFLOAT2 pos, XMFLOAT2 size, XMFLOAT4 col,
@@ -32,3 +34,6 @@ void DrawSpriteAq(XMFLOAT2 pos, XMFLOAT2 size,
 
 
 void DrawSpriteTxt(XMFLOAT2 pos, XMFLOAT2 size, float tx, float ty, float ts);
+
+// 伸びる身体の描画
+void DrawSpriteUV(XMFLOAT2 pos,XMFLOAT2 size,XMFLOAT4 color,XMFLOAT2 uvMin,XMFLOAT2 uvMax,float radian = 0.0f);

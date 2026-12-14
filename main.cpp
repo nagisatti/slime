@@ -10,6 +10,7 @@
 #include "shader.h"
 #include "sprite.h"
 #include "keyboard.h"
+#include "mouse.h"
 #include "Manager.h"
 #include "Audio.h"	//<<<<<<<<<<<<<追加
 #include "controller.h"
@@ -98,6 +99,8 @@ int APIENTRY WinMain(HINSTANCE hInstance,
 	// padの初期化処理
 	GamepadInitialize(hInstance, hWnd);
 
+	Mouse_Initialize(hWnd);
+	Mouse_SetMode(MOUSE_POSITION_MODE_ABSOLUTE);
 
 	//作成したウィンドウを表示する
 	ShowWindow(hWnd, nCmdShow);//引数に従って表示、または非表示
@@ -179,11 +182,11 @@ int APIENTRY WinMain(HINSTANCE hInstance,
 	//UninitAudio();		//サウンドの終了
 
 	Shader_Finalize(); // シェーダの終了処理
+	Mouse_Finalize();
 	GamepadFinalize();
 	FinalizeSprite();	//スプライトの終了処理
 	/////////////////////////////////////////
 	Direct3D_Finalize();
-
 
 	//終了する
 	return (int)msg.wParam;
@@ -200,7 +203,25 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 
 	HDC		hdc;	//ウィンドウ画面を表す情報（デバイスコンテキスト 入出力先）
 	PAINTSTRUCT	ps;	//ウィンドウ画面の大きさなど描画関連の情報
+	switch (uMsg)
+	{
+	case WM_ACTIVATEAPP:
+	case WM_INPUT:
+	case WM_MOUSEMOVE:
+	case WM_LBUTTONDOWN:
+	case WM_LBUTTONUP:
+	case WM_RBUTTONDOWN:
+	case WM_RBUTTONUP:
+	case WM_MBUTTONDOWN:
+	case WM_MBUTTONUP:
+	case WM_MOUSEWHEEL:
+	case WM_XBUTTONDOWN:
+	case WM_XBUTTONUP:
+	case WM_MOUSEHOVER:
 
+		Mouse_ProcessMessage(uMsg, wParam, lParam);
+		break;
+	}
 	switch (uMsg)
 	{
 	case WM_ACTIVATEAPP:

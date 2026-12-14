@@ -2,8 +2,9 @@
 *  ・enemy.cpp
 *    エネミーの種類別の動き・状態。
 *
-*    作成者 佐藤  変更日 2026/11/30
-*    更新者 なし  変更日 2026/00/00
+*    作成者 佐藤  変更日 2026/12/07
+*    更新者 アキ  変更日 2026/12/11
+*    更新者 大塚  変更日 2026/12/14
 *
 *
 //======================================================================================*/
@@ -21,6 +22,10 @@
 #include "collision.h"
 
 #include "player.h"
+#include "map.h"
+#include "dog.h"
+#include "crow.h"
+#include "mole.h"
 
 //確認用
 #include "shader.h"
@@ -38,27 +43,37 @@ namespace
 	ID3D11Device* g_pDevice;
 	ID3D11DeviceContext* g_pContext;
 }
+//*****************************************************************************
+// 関数初期化
+//*****************************************************************************
+
 
 //*****************************************************************************
 // 定数
 //*****************************************************************************
-static constexpr float COLLISION_MARGIN{ 0.01f };//横の当たり判定の時だけ、高さを少し小さくする量
+
 
 //*****************************************************************************
 // エネミー初期化
 //*****************************************************************************
 void EnemyInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 {
+	// エネミー共通リソース初期化
 	g_pDevice = pDevice;
 	g_pContext = pContext;
 
 	// テクスチャ読み込み
 	TexMetadata		metadata;
 	ScratchImage	image;
-	LoadFromWICFile(L"asset\\texture\\enemi-tojyanpu.png", WIC_FLAGS_NONE, &metadata, image);
+	LoadFromWICFile(L"asset\\texture\\suraimu_05.png", WIC_FLAGS_NONE, &metadata, image);
 	CreateShaderResourceView(pDevice, image.GetImages(), image.GetImageCount(), metadata, &g_Texture);
 	assert(g_Texture);//読み込み失敗時にダイアログを表示
-	// エネミー共通リソース初期化
+	
+	// エネミー作成
+	CreateEnemy(XMFLOAT2{ 8.0f, -0.5f }, MOLE);
+	CreateEnemy(XMFLOAT2{ -4.0f, 2.0f }, DOG);
+	CreateEnemy(XMFLOAT2{ 58.0f, 5.0f }, CROW);
+	CreateEnemy(XMFLOAT2{ 58.0f, -2.0f }, DOG);
 }
 
 //*****************************************************************************
@@ -66,6 +81,7 @@ void EnemyInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 //*****************************************************************************
 void EnemyFinalize()
 {
+	// Enemy共通リソース解放
 	for (int i = 0; i < ENEMY_MAX; i++)
 	{
 		if (g_enemy[i] != nullptr)
@@ -77,8 +93,6 @@ void EnemyFinalize()
 
 	// テクスチャ解放
 	SAFE_RELEASE(g_Texture);
-
-	// Enemy共通リソース解放
 }
 
 //*****************************************************************************
@@ -101,103 +115,9 @@ void EnemyUpdate()
 	}
 }
 
-//=====１体ごとに使用しているか確認後更新=====
-void Enemy::Update()
-{
-	ENEMY_TYPE enemyType = GetType();
-	XMFLOAT2 enemyPosition = GetPos();
-	XMFLOAT2 enemyScale = GetScale();
-	XMFLOAT2 playerPos = PlayerGetPos();
-	float enemyDirection = GetDirection();
-	XMFLOAT2 enemyVelocity = XMFLOAT2(0.0f, 0.0f);
-	bool contactTrigger = GetContactTrigger();
-
-	Player* player = GetPlayer();
-
-
-	// アニメーション
-	m_animTimer++;
-
-	if (m_animTimer >= 10)// 10フレームに一回
-	{
-		m_animTimer = 0;
-
-		m_animFrame++;
-
-		if (m_animFrame >= 3)
-		{
-			m_animFrame = 0;
-		}
-	}
-
-	// 移動
-	if (enemyType == DOG)						// 仮　1.5 ～ -4.0を行ったりきたり。地面等の当たり判定も重力もなし。左右に動くだけ。
-	{
-		if (enemyDirection == 1.0f)
-		{
-			if (enemyPosition.x <= 1.5f)
-			{
-				enemyVelocity.x += 0.01f;
-			}
-			else
-			{
-				enemyVelocity.x = 0.0f;
-				SetDirection(-1.0f);
-			}
-		}
-		else if (enemyDirection == -1.0f)
-		{
-			if (enemyPosition.x >= -4.0f)
-			{
-				enemyVelocity.x += -0.01f;
-			}
-			else
-			{
-				enemyVelocity.x = 0.0f;
-				SetDirection(1.0f);
-			}
-		}
-	}
-	
-	// 当たり判定
-	if ((enemyPosition.x - (enemyScale.x / 2) < (player->GetPos().x + (player->GetScale().x / 2))) &&
-		(enemyPosition.x + (enemyScale.x / 2) > (player->GetPos().x - (player->GetScale().x / 2))) &&
-		(enemyPosition.y - (enemyScale.y / 2) < (player->GetPos().y + (player->GetScale().y / 2))) &&
-		(enemyPosition.y + (enemyScale.y / 2) > (player->GetPos().y - (player->GetScale().y / 2))))
-	{
-		SetColor(XMFLOAT4{ 1.0f, 0.0f, 0.0f, 1.0f });// 触れ続けている限り実行
-
-		if (contactTrigger == false) // 接触したとき１回
-		{
-			SetColor(XMFLOAT4{ 0.0f, 0.0f, 1.0f, 1.0f });
-
-			if ((player->GetWater() - 10.0f) > 0.0f)
-			{
-				player->SetWater(player->GetWater() - 10.0f);// 水分値減少
-			}
-			else
-			{
-				player->SetWater(0.0f);
-			}
-
-			SetContactTrigger(true);
-		}
-	}
-	else
-	{
-		SetColor(XMFLOAT4{ 1.0f, 1.0f, 1.0f, 1.0f });
-		SetContactTrigger(false);
-	}
-	
-	enemyPosition.x += enemyVelocity.x;
-	enemyPosition.y += enemyVelocity.y;
-	SetPos(enemyPosition);
-}
-
 //*****************************************************************************
 // エネミー描画
 //*****************************************************************************
-//=====全体の描画=====
 void EnemyDraw()
 {
 	for (int i = 0; i < ENEMY_MAX; i++)
@@ -209,22 +129,6 @@ void EnemyDraw()
 	}
 }
 
-//=====１体ごとに使用しているか確認後描画=====
-void Enemy::Draw()
-{
-	XMFLOAT2 enemyScale = GetScale();
-	float enemyDirection = GetDirection();
-
-	enemyScale.x *= enemyDirection * 2.0f;
-	enemyScale.y *= -1.0 * 2.0f;
-	
-
-	// 敵描画
-	g_pContext->PSSetShaderResources(0, 1, &g_Texture);//g_Textureを使うように設定する
-
-	DrawSpriteEx(GetPos(), enemyScale, GetColor(), m_animFrame, 3, 3);
-}
-
 //*****************************************************************************
 // クリエイト等　関数
 //*****************************************************************************
@@ -233,18 +137,30 @@ Enemy* CreateEnemy(XMFLOAT2 position, ENEMY_TYPE type)
 {
 	for (int i = 0; i < ENEMY_MAX; i++)
 	{
-		if (g_enemy[i] == nullptr)
+		if (g_enemy[i] != nullptr)
 		{
-			g_enemy[i] = new Enemy(
-				position,
-				10.0f,							// とりあえず10。あとでエネミー種類ごとに派生
-				type
-			);
-
-			return g_enemy[i];
+			continue;
 		}
-	}
+		Enemy* enemy = nullptr;
+		switch (type)
+		{
+		case DOG:
+			enemy = new Dog(position, 10.0f);
+			break;
+		case CROW:
+			enemy = new Crow(position, 10.0f);
+			break;
+		case MOLE:
+			enemy = new Mole(position, 10.0f);
+			break;
+		default:
+			return nullptr;
+		}
 
+		g_enemy[i]=enemy;
+		
+		return enemy;
+	}
 	// 空きがない
 	return nullptr;
 }
@@ -260,11 +176,8 @@ void DeleteEnemy(int index)
 		return;
 	}
 
-	if (g_enemy[index] != nullptr)
-	{
-		delete g_enemy[index];
-		g_enemy[index] = nullptr;
-	}
+	delete g_enemy[index];
+	g_enemy[index] = nullptr;
 }
 // 使うときは　DeleteEnemy(i);　等
 
@@ -285,3 +198,62 @@ for (int i = 0; i < ENEMY_MAX; i++)
 }		//って感じで使う
 
 */
+
+ID3D11ShaderResourceView* EnemyGetTexture()
+{
+	return g_Texture;
+}
+//*****************************************************************************
+// エネミーごとのUpdate派生
+//*****************************************************************************
+void Enemy::Update()
+{
+	UpdateBehavior();
+	UpdateCollision();
+}
+
+// プレイヤーとの当たり判定
+void Enemy::UpdateCollision()
+{
+	Player* player = GetPlayer();
+	if (!player)return;
+
+	XMFLOAT2 enemyPosition = GetPos();
+	XMFLOAT2 enemyScale = GetScale();
+
+	if (GetType() == MOLE)
+	{
+		Mole* mole = dynamic_cast<Mole*>(this);
+
+		if (mole != nullptr)
+		{
+			enemyPosition.y -= mole->GetBuriedDepth();
+		}
+	}
+
+	//bool collision = ((enemyPosition.x - (enemyScale.x / 2) < (player->GetPos().x + (player->GetScale().x / 2))) &&
+	//	(enemyPosition.x + (enemyScale.x / 2) > (player->GetPos().x - (player->GetScale().x / 2))) &&
+	//	(enemyPosition.y - (enemyScale.y / 2) < (player->GetPos().y + (player->GetScale().y / 2))) &&
+	//	(enemyPosition.y + (enemyScale.y / 2) > (player->GetPos().y - (player->GetScale().y / 2))));
+
+	bool collision = CheckBoxCollider(
+		enemyPosition,
+		player->GetPos(),
+		enemyScale,
+		player->GetSize()
+	);
+
+	if (collision)
+	{
+		SetColor(XMFLOAT4{ 1.0f, 0.0f, 0.0f, 1.0f });
+
+		PlayerTakeDamage(10.0f);
+	}
+	else
+	{
+		SetColor(XMFLOAT4{ 1.0f, 1.0f, 1.0f, 1.0f });
+	}
+}
+
+
+

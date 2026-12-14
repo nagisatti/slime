@@ -3,6 +3,7 @@
 *    マップの状態を表す型と、初期化・更新に使う関数を宣言する。
 *
 *    作成者 アキ  変更日 2026/11/23
+*			アキ  変更日 2026/12/03
 *
 *
 //======================================================================================*/
@@ -12,7 +13,15 @@
 //*****************************************************************************
 // インクルードファイル
 //*****************************************************************************
+#include <d3d11.h>
+#include <fstream>
+#include <sstream>
+#include <string>
+#include <vector>
+#include <DirectXMath.h>
+#include <cmath>
 
+using namespace DirectX;
 
 //*****************************************************************************
 // 定数
@@ -20,13 +29,8 @@
 
 //#define		MAP_X			(30)
 //#define		MAP_Y			(11)
-#define		TILE_SIZE		(1.5f)
+#define		TILE_SIZE		(1.25f)
 #define		TEXTURE_SIZE	(0.25f)
-
-extern std::vector<std::vector<int>> MapChip;
-
-extern int MapWidth;
-extern int MapHeight;
 
 enum TILESET
 {
@@ -34,7 +38,10 @@ enum TILESET
 	DIRT,
 	STONE,
 	WATER,
+	BREAK_CEILING,
 
+
+	GOAL,
 	TILE_MAX
 };
 
@@ -51,6 +58,7 @@ public:
 	XMFLOAT4 col;
 	int txt;
 
+	XMFLOAT2 GetPos() { return pos; }
 };
 
 //*****************************************************************************
@@ -61,10 +69,38 @@ void MapFinalize();
 void MapUpdate();
 void MapDraw();
 
-void SetTile(float x, float y, float w, float h, int txt);
+bool TileIsSolid(int tileID);
+bool MapCheckCollision(	
+	const XMFLOAT2& pos,
+	const XMFLOAT2& size,
+	XMFLOAT2& hitPos,
+	XMFLOAT2& hitSize,
+	int& hitTileID);
+int GetTileType(const XMFLOAT2& pos, const XMFLOAT2& size);
 
+XMFLOAT2 MapToWorld(int x, int y);
+
+void SetTile(int x, int y, int tileID);
+void MapReload();
+void MapRebuild();
+bool MouseToMap(const XMFLOAT2& worldPos, int& mx, int& my);
+
+
+void AddRow();
+void AddColumn();
+void RemoveRow();
+void RemoveColumn();
+
+bool MapSaveCSV(const char* filename);
 bool LoadMapCSV(const char* filename);
 
-TILE* GetTile(void);
+bool MapCheckTileCollision(const XMFLOAT2& pos, const XMFLOAT2& size,XMFLOAT2& hitPos, XMFLOAT2& hitSize, int& hitTileID);
+
+int  MapGetTile(int x, int y);
+bool MapSetTile(int x, int y, int tileID);
+int MapGetWidth();
+int MapGetHeight();
+
+const std::vector<TILE>& GetTiles();
 
 #endif // !MAP_H#pragma once

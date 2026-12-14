@@ -14,6 +14,9 @@
 #include "map.h"
 #include "enemy.h"
 #include "item.h"
+#include "background.h"
+#include "lighting.h"
+#include "mapEditor.h"
 
 static LIGHTOBJECT GlobalLight;
 
@@ -21,17 +24,16 @@ static LIGHTOBJECT GlobalLight;
 void Game_Initialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 {
 
-
 	Camera2D_Initialize();   //2Dカメラの初期化
+	LightingInitialize(pDevice);   
+
+	MapInitialize(pDevice, pContext);
 	PlayerInitialize(pDevice, pContext);
 	EnemyInitialize(pDevice, pContext);
 	ItemInitialize(pDevice, pContext);
-
+	BackGroundInitialize(pDevice, pContext);
 
 	GlobalLight.SetEnable(false);
-	CreateEnemy(XMFLOAT2{ 1.0f, 1.0f }, DOG);//お試しで追加
-	CreateItem(XMFLOAT2{ 5.0f, 2.5f }, RINGO);
-	CreateItem(XMFLOAT2{ 7.0f, 2.5f }, PAN);
 
 	//g_BgmID = LoadAudio("asset\\Audio\\bgm.wav");	//サウンドロード
 	//PlayAudio(g_BgmID, true);	//再生開始（ループあり）
@@ -52,7 +54,6 @@ void Game_Initialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 	d = XMFLOAT4(0.95f, 0.95f, 0.95f, 1.0f);	//���C�g�A���r�G���g�F�ݒ�
 	GlobalLight.SetAmbient(d);
 
-		MapInitialize(pDevice, pContext);
 
 
 }
@@ -63,8 +64,10 @@ void Game_Finalize()
 	EnemyFinalize();
 	PlayerFinalize();
 	MapFinalize();
+	BackGroundFinalize();
 	//UnloadAudio(g_BgmID);//サウンドの開放
 	Camera2D_Finalize();
+	LightingFinalize();
 }
 
 void Game_Update()
@@ -77,16 +80,17 @@ void Game_Update()
 		return;
 	}
 	//�X�V����				//��ԏ�
-
 	GamepadUpdate();
+
+	Camera2D_Update();
 	PlayerUpdate();
+	if(!MapEditor()){SetCamera2DPosition(PlayerGetPos());}
+
 	MapUpdate();
 	ItemUpdate();
-
 	// �v���C���[��ǂ�������J����(�v���C���[�̍X�V���I������u��v�ɌĂ�)
-	SetCamera2DPosition(PlayerGetPos());
-	Camera2D_Update();
 	EnemyUpdate();
+	LightingUpdate();
 }
 
 void Game_Draw()
@@ -99,9 +103,10 @@ void Game_Draw()
 	Camera2D_Draw();       //カメラ位置とズームから行列を作る
 	Camera2D_Apply();      //行列をシェーダーへ送る
 	Shader_Begin();        //シェーダーを有効にする
+	BackGroundDraw();
 	MapDraw();
-	PlayerDraw();          //プレイヤーを一番手前にする（敵に隠れないようにするのであれば）
-	EnemyDraw();
 	ItemDraw();
-
+	EnemyDraw();
+	PlayerDraw();          //プレイヤーを一番手前にする（敵に隠れないようにするのであれば）
+	LightingDraw();
 }

@@ -3,7 +3,7 @@
 *    ƒAƒCƒeƒ€‚Ìí—Ş•Ê‚Ì“®‚«Eó‘ÔB
 *
 *    ì¬Ò ²“¡  •ÏX“ú 2026/11/29
-*    XVÒ ‚È‚µ  •ÏX“ú 2026/00/00
+*    XVÒ ‘å’Ë  •ÏX“ú 2026/12/14
 *
 *
 //======================================================================================*/
@@ -54,6 +54,8 @@ static constexpr float COLLISION_MARGIN{ 0.01f };//‰¡‚Ì“–‚½‚è”»’è‚Ì‚¾‚¯A‚‚³‚
 //*****************************************************************************
 void ItemInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 {
+	// ƒAƒCƒeƒ€‹¤’ÊƒŠƒ\[ƒX‰Šú‰»
+
 	g_pDevice = pDevice;
 	g_pContext = pContext;
 
@@ -63,6 +65,13 @@ void ItemInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 	LoadFromWICFile(L"asset\\texture\\item.png", WIC_FLAGS_NONE, &metadata, image);
 	CreateShaderResourceView(pDevice, image.GetImages(), image.GetImageCount(), metadata, &g_Texture);
 	assert(g_Texture);//“Ç‚İ‚İ¸”s‚Éƒ_ƒCƒAƒƒO‚ğ•\¦
+
+	// ƒAƒCƒeƒ€ì¬
+	//CreateItem(XMFLOAT2{ 5.0f, 1.0f }, RINGO);
+	//CreateItem(XMFLOAT2{ 7.0f, 2.5f }, PAN);
+	//CreateItem(XMFLOAT2{ 9.0f, 1.0f }, PAN);
+	CreateItem(XMFLOAT2{ 23.0f, 4.5f }, RINGO);
+	CreateItem(XMFLOAT2{ 50.5f, 0.65f }, RINGO);
 }
 
 //*****************************************************************************
@@ -70,6 +79,8 @@ void ItemInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 //*****************************************************************************
 void ItemFinalize()
 {
+	// Item‹¤’ÊƒŠƒ\[ƒX‰ğ•ú
+
 	for (int i = 0; i < ITEM_MAX; i++)
 	{
 		if (g_item[i] != nullptr)
@@ -80,7 +91,7 @@ void ItemFinalize()
 	}
 
 	// ƒeƒNƒXƒ`ƒƒ‰ğ•ú
-	// Item‹¤’ÊƒŠƒ\[ƒX‰ğ•ú
+	SAFE_RELEASE(g_Texture);
 }
 
 //*****************************************************************************
@@ -111,38 +122,44 @@ void Item::Update()
 	ITEM_TYPE itemType = GetType();
 	XMFLOAT2 itemPosition = GetPos();
 	XMFLOAT2 itemScale = GetScale();
-	XMFLOAT2 playerPos = PlayerGetPos();
 	float itemDirection = GetDirection();
 	XMFLOAT2 itemVelocity = XMFLOAT2(0.0f, 0.0f);
 	bool contactTrigger = GetContactTrigger();
 
 	Player* player = GetPlayer();
+	// ƒK[ƒhˆ—
+	if (!player) return;
 
 	// “–‚½‚è”»’è
-	if ((itemPosition.x - (itemScale.x / 2) < (player->GetPos().x + (player->GetScale().x / 2))) &&
-		(itemPosition.x + (itemScale.x / 2) > (player->GetPos().x - (player->GetScale().x / 2))) &&
-		(itemPosition.y - (itemScale.y / 2) < (player->GetPos().y + (player->GetScale().y / 2))) &&
-		(itemPosition.y + (itemScale.y / 2) > (player->GetPos().y - (player->GetScale().y / 2))))
+	if (CheckBoxCollider(
+		itemPosition,
+		player->GetPos(),
+		itemScale,
+		player->GetSize()))
 	{
 		
 		SetColor(XMFLOAT4{ 1.0f, 0.5f, 0.0f, 1.0f });// G‚ê‘±‚¯‚Ä‚¢‚éŒÀ‚èÀs
 		
 
-		if (contactTrigger == false) // ÚG‚µ‚½‚Æ‚«‚P‰ñ
+		if (!contactTrigger) // ÚG‚µ‚½‚Æ‚«‚P‰ñ
 		{
 			SetColor(XMFLOAT4{ 0.0f, 0.0f, 1.0f, 1.0f });
 
-			if ((player->GetWater() + 20.0f) < player->GetMaxWater())
-			{
-				player->SetWater(player->GetWater() + 20.0f);// …•ª’l‘‰Á
-			}
-			else
-			{
-				player->SetWater(player->GetMaxWater());
-			}
+			PlayerCollectItem(static_cast<int>(itemType));
+
+			//if (player->GetWater() != player->GetMaxWater())
+			//{
+			//	if ((player->GetWater() + 20.0f) < player->GetMaxWater())
+			//	{
+			//		player->SetWater(player->GetWater() + 20.0f);// …•ª’l‘‰Á
+			//	}
+			//	else
+			//	{
+			//		player->SetWater(player->GetMaxWater());
+			//	}
+			//}
 
 			SetContactTrigger(true);
-
 
 			if (itemType == RINGO)				// ‰¼@ƒ^ƒCƒv‚ªƒŠƒ“ƒS‚È‚ç
 			{

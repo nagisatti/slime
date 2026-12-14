@@ -22,10 +22,10 @@
 //以下の定数には仕様書通りの数値を入れています（後ほど変更する可能性大）
 //--------------------サイズ--------------------
 static constexpr XMFLOAT2 PLAYER_BASE_SIZE{ 1.0f, 1.0f };
-static constexpr XMFLOAT2 PLAYER_SCALE{ 1.0f, 1.0f };//大きさの倍率
+static constexpr XMFLOAT2 PLAYER_SCALE{ 1.5f, 1.5f };//大きさの倍率
 
 //--------------------移動--------------------
-static constexpr float PLAYER_SPEED_MAX{ 1.0f };//プレイヤー移動の最大速度
+static constexpr float PLAYER_SPEED_MAX{ 1.5f };//プレイヤー移動の最大速度
 
 //--------------------ダッシュ--------------------
 static constexpr float PLAYER_DASH_LENGTH{ 3.0f };//ダッシュの移動距離
@@ -45,6 +45,8 @@ static constexpr float FRAME_TIME{ 1.0f / 60.0f };
 //１秒当たりのダッシュの速さ（距離 / 時間）
 static constexpr float PLAYER_DASH_SPEED{ PLAYER_DASH_LENGTH / PLAYER_DASH_TIME };
 
+static constexpr float TRANSFORM_TIME = 5.0f; // 変形する秒数
+
 //*****************************************************************************
 // 構造体
 //*****************************************************************************
@@ -53,6 +55,10 @@ struct DetachedBody
 	XMFLOAT2 pos;
 	XMFLOAT2 size;
 	float remainingTime;
+
+	XMFLOAT2 stretchStart{};
+	XMFLOAT2 stretchTip{};
+	XMFLOAT2 playerSize{};
 };
 
 //*****************************************************************************
@@ -86,9 +92,9 @@ private:
 	float m_water{ 0.0f };           // プレイヤーの現在の水分量
 	float m_maxWater{ 100.0f };      // 最大水分量
 	float m_slowRateWater{ 0.0f };   // 水分減速率
-	float m_decayWater{ 0.5f };      // 水分減少率
+	float m_decayWater{ 1.5f };      // 水分減少率
 	float m_maxLength{ 5.0f };       // 身体を伸ばせる最大距離
-	float m_longerSpeed{ 1.0f };     // 身体を伸ばす速度
+	float m_longerSpeed{ 1.5f };     // 身体を伸ばす速度
 	float m_currentLength{ 0.0f };   // 現在の伸びた距離
 
 	XMFLOAT2 m_stretchStart{}; // 伸ばし始めた位置
@@ -96,7 +102,9 @@ private:
 	XMFLOAT2 m_stretchDirection{ 0.0f, 0.0f }; // 伸ばす向きの保存
 
 	int m_texFrame{ 0 };//テクスチャ用の変数
+	int m_form{ -1 };//取得したアイテムに対応する変身状態
 
+	float m_trailTimer = 0.0f;//跡を出してからの経過時間
 
 	// 移動
 	//XMFLOAT2 move = { 10.0f , 5.0f };
@@ -124,7 +132,9 @@ public:
 	XMFLOAT2 GetStretchStart() const { return m_stretchStart; }
 	XMFLOAT2 GetStretchTip() const { return m_stretchTip; }
 	int GetTexFrame() const { return m_texFrame; }
+    int GetForm() const { return m_form; }
 	XMFLOAT2 GetStretchDirection() const{ return m_stretchDirection; }
+	float GetTrailTimer() const { return m_trailTimer; }
 
 	XMFLOAT2 GetSize() const {
       const float waterRate = m_maxWater > 0.0f
@@ -138,8 +148,6 @@ public:
 		};
 	}
 
-
-
 	void SetState(STATE state) { m_state = state; }
 	void SetVelocity(const XMFLOAT2& velocity) { m_velocity = velocity; }
 	void SetScale(const XMFLOAT2& scale) { m_scale = scale; }
@@ -152,9 +160,10 @@ public:
 	void SetCurLength(float length){ m_currentLength = (std::clamp)(length, 0.0f, m_maxLength); }
 	void SetStretchStart(const XMFLOAT2& pos) { m_stretchStart = pos; }
 	void SetStretchTip(const XMFLOAT2& pos) { m_stretchTip = pos; }
-	void SetTexFrame(const int texFrame) { m_texFrame = texFrame; }
+    void SetTexFrame(const int texFrame) { m_texFrame = texFrame; }
+	void SetForm(int form) { m_form = form; }
 	void SetStretchDirection(const XMFLOAT2& direction){ m_stretchDirection = direction; }
-
+	void SetTrailTimer(float timer) { m_trailTimer = timer; }
 };
 
 //*****************************************************************************
@@ -164,6 +173,11 @@ void PlayerInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext);
 void PlayerFinalize();
 void PlayerUpdate();
 void PlayerDraw();
+void PlayerTransform(int itemType);
+void PlayerClearTransform();
+bool PlayerTakeDamage(float damage);
+bool HitTestBody(const XMFLOAT2& pos, const XMFLOAT2& size, XMFLOAT2& hitPos, XMFLOAT2& hitSize);
+void PlayerCollectItem(int itemType);
 
 const XMFLOAT2& PlayerGetPos();
 Player* GetPlayer();

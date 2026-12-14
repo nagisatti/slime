@@ -2,26 +2,26 @@
 *  ・map.cpp
 *
 *
-*    作成者 アキ  変更日 2026/11/23
-*
-*
+*    作成者 アキ  変更日 2026/12/09
+*    変更者 大塚　変更日 2026/12/14
+*			
 //======================================================================================*/
 
 //*****************************************************************************
 // インクルードファイル
 //*****************************************************************************
-#include <d3d11.h>
-#include <fstream>
-#include <sstream>
-#include <string>
-#include <vector>
-#include <DirectXMath.h>
 #include "direct3d.h"
 #include "map.h"
 #include "shader.h"
-
+#include "collision.h"
+#include "keyboard.h"
+#include "mouse.h"
 #include "sprite.h"
-
+#include "camera2d.h"
+#include "player.h"
+#include "mapEditor.h"
+#include "breakCeiling.h"
+#include "movingRock.h"
 
 
 //*****************************************************************************
@@ -34,18 +34,13 @@ static	ID3D11ShaderResourceView* g_Texture;
 const float SCREEN_WIDTH = (float)Direct3D_GetBackBufferWidth();
 const float SCREEN_HEIGHT = (float)Direct3D_GetBackBufferHeight();
 
-float u = 0.0f;
-float v = 0.0f;
-int txt=0;
+XMFLOAT2 startPos;
 
-std::vector<std::vector<int>> MapChip;
+static std::vector<std::vector<int>> MapChip;
+static int MapWidth = 0;
+static int MapHeight = 0;
 
 std::vector<TILE> Tile;
-
-int MapWidth = 0;
-int MapHeight = 0;
-
-
 
 //*****************************************************************************
 // 初期化
@@ -67,53 +62,16 @@ void MapInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 		return;
 	}
 
+	MapRebuild();
+
+	// 崩れる天井の初期化
+	BreakCeilingInitialize();
+
+	// 動く岩の初期化
+	MovingRockInitalize();
 	
-	XMFLOAT2 startPos{ SCREEN_WIDTH/2-10.0f, SCREEN_HEIGHT /2+10.25f};
-
-	// Allocate enough tiles for the map
-	Tile.clear();
-	Tile.resize(MapWidth * MapHeight);
-
-	// Initialize tiles
-	for (int i = 0; i < static_cast<int>(Tile.size()); i++)
-	{
-		Tile[i].pos = XMFLOAT2(0.0f, 0.0f);
-
-		Tile[i].size = XMFLOAT2(
-			TILE_SIZE,
-			TILE_SIZE
-		);
-
-		Tile[i].use = false;
-		Tile[i].txt = GRASS;
-
-		Tile[i].col = XMFLOAT4(
-			1.0f,
-			1.0f,
-			1.0f,
-			1.0f
-		);
-	}
-
-	// Generate map tiles
-	for (int y = 0; y < MapHeight; y++)
-	{
-		for (int x = 0; x < MapWidth; x++)
-		{
-			int tileID = MapChip[y][x];
-
-			if (tileID != 0)
-			{
-				SetTile(
-					startPos.x+x * TILE_SIZE,
-					startPos.y-y * TILE_SIZE,
-					TILE_SIZE,
-					TILE_SIZE,
-					tileID-1
-				);
-			}
-		}
-	}
+	// マップのエディタ初期化
+	MapEditorInitialize();
 }
 
 
@@ -122,6 +80,12 @@ void MapInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 //*****************************************************************************
 void MapFinalize()
 {
+	// 落下中のブロックを削除
+	BreakCeilingFinalize();
+
+	// 動く岩の終了処理
+	MovingRockFinalize();
+
 	if (g_Texture != NULL)
 	{
 		g_Texture->Release();
@@ -135,7 +99,15 @@ void MapFinalize()
 //*****************************************************************************
 void MapUpdate()
 {
+	/*	エディタ－操作*/
+	MapEditorUpdate();
 
+	// 通常プレイ中のみ脆い天井を更新
+	if (!MapEditor())
+	{
+		BreakCeilingUpdate();
+		MovingRockUpdate();
+	}
 }
 
 //*****************************************************************************
@@ -152,39 +124,164 @@ void MapDraw()
 	{
 		if (Tile[i].use)
 		{
+			XMFLOAT2 drawPos = Tile[i].pos;
+
+			// 脆い天井だけ揺らす
+			if (Tile[i].txt == BREAK_CEILING - 1)
+			{
+				drawPos.x += BreakCeilingGetShakeOffset();
+			}
+
+			int txt = 0;
+			switch (Tile[i].txt + 1)
+			{
+			case 0:
+				txt = 0;
+				break;
+			case GRASS:
+				txt = GRASS - 1;
+				break;
+			case DIRT:
+				txt = DIRT - 1;
+				break;
+			case STONE:
+				txt = STONE - 1;
+				break;
+			case WATER:
+				txt = WATER - 1;
+				break;
+			case BREAK_CEILING:
+				txt = STONE;
+				break;
+			}
+
 			DrawSpriteAq(
-				Tile[i].pos,
+				drawPos,
 				Tile[i].size,
 				Tile[i].col,
-				Tile[i].txt, 4, 4);
+				txt, 4, 4);
 		}
 	}
-	
+
+	// 落下中の脆い天井を描画
+	BreakCeilingDraw(g_Texture);
+
+	// 動く岩の描画
+	MovingRockDraw(g_Texture);
+
+	// エディタモードの描画
+	MapEditorDraw(g_Texture);
 }
 
-
-void SetTile(float x, float y, float w, float h, int txt)
+void SetTile(int x, int y, int tileID)
 {
-	for (int i = 0; i < static_cast<int>(Tile.size()); i++)
+	if (x < 0 || x >= MapWidth || 
+		y < 0 || y >= MapHeight)
 	{
-		if (!Tile[i].use)
-		{
-			Tile[i].pos = XMFLOAT2(x, y);
-			Tile[i].size = XMFLOAT2(w, h);
-			Tile[i].use = true;
-			Tile[i].txt = txt;
+		return;
+	}
 
-			break;
-		}
+
+	if (tileID < 0 || tileID>16)
+	{
+		return;
+	}
+	if (MapChip[y][x] == tileID)
+	{
+		return;
+	}
+	MapChip[y][x] = tileID;
+
+	MapRebuild();
+
+}
+
+const std::vector<TILE>& GetTiles()
+{
+	return Tile;
+}
+
+bool TileIsSolid(int tileID)
+{
+	switch (tileID)
+	{
+	case GRASS: //草 
+	case DIRT: //土
+	case STONE: //石
+	case BREAK_CEILING: //脆い天井
+		return true;
+	default:
+		return false;
 	}
 }
 
-TILE* GetTile(void)
+bool MapCheckTileCollision(const XMFLOAT2& pos, const XMFLOAT2& size, XMFLOAT2& hitPos, XMFLOAT2& hitSize, int& hitTileID)
 {
-	return Tile.data();
+	hitTileID = 0; 
+
+	for (const TILE& tile : Tile)
+	{
+		if (!tile.use)
+		{
+			continue;
+		}
+		int tileID = tile.txt + 1;
+
+		if (!TileIsSolid(tileID))
+		{
+			continue;
+		}
+
+		//AABB 
+		if (CheckBoxCollider(pos, tile.pos, size, tile.size))
+		{
+			hitPos = tile.pos;
+			hitSize = tile.size;
+			hitTileID = tileID;
+			return true;
+		}
+	}
+	return false;
 }
 
+bool MapCheckCollision(const XMFLOAT2& pos, const XMFLOAT2& size, XMFLOAT2& hitPos, XMFLOAT2& hitSize, int& hitTileID)
+{
+	if (MapCheckTileCollision(pos, size, hitPos, hitSize, hitTileID))
+	{
+		return true;
+	}
 
+	// 動く岩の当たっているかの判定
+	if (MovingRockCheckCollision(pos, size, hitPos, hitSize))
+	{
+		hitTileID = 0;
+		return true;
+	}
+
+	return false;
+}
+
+int GetTileType(const XMFLOAT2& pos, const XMFLOAT2& size)
+{
+	for (const TILE& tile : Tile)
+	{
+		if (!tile.use)
+		{
+			continue;
+		}
+
+		if (CheckBoxCollider(
+			pos,
+			tile.pos,
+			size,
+			tile.size))
+		{
+			return tile.txt + 1;
+		}
+	}
+
+	return 0; // No tile
+}
 
 bool LoadMapCSV(const char* filename)
 {
@@ -266,3 +363,248 @@ bool LoadMapCSV(const char* filename)
 
 	return true;
 }
+
+void MapRebuild()
+{
+	Tile.clear();
+
+	startPos={ -(TILE_SIZE / 2.0f) * 10, (TILE_SIZE / 2.0f) * 5.0f };
+
+	Tile.reserve(MapWidth * MapHeight);
+
+	for (int y = 0; y < MapHeight; y++)
+	{
+		for (int x = 0; x < MapWidth; x++)
+		{
+			int tileID = MapChip[y][x];
+
+			if (tileID <= 0)
+			{
+				continue;
+			}
+
+			TILE tile{};
+
+			tile.pos = XMFLOAT2(
+				startPos.x + x * TILE_SIZE,
+				startPos.y - y * TILE_SIZE
+			);
+
+			tile.size = XMFLOAT2(
+				TILE_SIZE,
+				TILE_SIZE
+			);
+
+			tile.use = true;
+
+			// CSV ID ー＞テクスチャ
+			tile.txt = tileID - 1;
+
+			tile.col = XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f);
+
+			Tile.push_back(tile);
+		}
+	}
+
+
+}
+
+void MapReload()
+{
+	if (!LoadMapCSV("asset\\map\\map.csv"))
+	{
+		return;
+	}
+
+	MapRebuild();
+}
+
+XMFLOAT2 MapToWorld(int x, int y)
+{
+	return XMFLOAT2{
+		startPos.x + x * TILE_SIZE,
+		startPos.y - y * TILE_SIZE
+	};
+}
+
+bool MouseToMap(const XMFLOAT2& worldPos,int&mx, int& my)
+{
+	mx = static_cast<int>(floorf((worldPos.x - startPos.x + TILE_SIZE / 2.0f) / TILE_SIZE));
+	my = static_cast<int>(floorf((startPos.y - worldPos.y + TILE_SIZE / 2.0f) / TILE_SIZE));
+
+	return (mx >= 0 && mx < MapWidth &&
+			my >= 0 && my < MapHeight);
+
+}
+
+void AddRow()
+{
+	if (MapWidth <= 0)
+		return;
+
+	MapChip.push_back(
+		std::vector<int>(MapWidth, 0)
+	);
+
+	MapHeight++;
+
+	MapRebuild();
+}
+
+void AddColumn()
+{
+	if (MapHeight <= 0)
+		return;
+
+	for (auto& row : MapChip)
+	{
+		row.push_back(0);
+	}
+
+	MapWidth++;
+
+	MapRebuild();
+}
+
+void RemoveRow()
+{
+	if (MapHeight <= 1)
+		return;
+
+	MapChip.pop_back();
+
+	MapHeight--;
+
+	MapRebuild();
+	}
+
+void RemoveColumn()
+{
+	if (MapWidth <= 1)
+		return;
+
+	for (auto& row : MapChip)
+	{
+		row.pop_back();
+	}
+
+	MapWidth--;
+
+	MapRebuild();
+}
+
+bool MapSaveCSV(const char* filename)
+{
+	std::ofstream file(filename);
+
+	if (!file.is_open())
+	{
+		return false;
+	}
+
+	for (int y = 0; y < MapHeight; y++)
+	{
+		for (int x = 0; x < MapWidth; x++)
+		{
+			file << MapChip[y][x];
+
+			if (x < MapWidth - 1)
+			{
+				file << ",";
+			}
+		}
+
+		file << "\n";
+	}
+
+	return file.good();
+}
+
+//*****************************************************************************
+// マップチップのゲッター
+//*****************************************************************************
+int MapGetTile(int x, int y)
+{
+	if (x < 0 || x >= MapWidth || y < 0 || y >= MapHeight) return 0;
+
+	return MapChip[y][x];
+}
+
+//*****************************************************************************
+// マップチップのセッター
+//*****************************************************************************
+bool MapSetTile(int x, int y, int tileID)
+{
+	if (x < 0 || x >= MapWidth || y < 0 || y >= MapHeight) return false;
+
+	if (tileID < 0 || tileID > 16)
+	{
+		return false;
+	}
+
+	if (MapChip[y][x] == tileID)
+	{
+		return false;
+	}
+
+	MapChip[y][x] = tileID;
+	return true;
+}
+
+//*****************************************************************************
+// マップ幅のゲッター
+//*****************************************************************************
+int MapGetWidth()
+{
+	return MapWidth;
+}
+
+//*****************************************************************************
+// マップ高さのゲッター
+//*****************************************************************************
+int MapGetHeight()
+{
+	return MapHeight;
+}
+
+//無視	
+	//for (int i = 0; i < static_cast<int>(Tile.size()); i++)
+	//{
+	//	Tile[i].pos = XMFLOAT2(0.0f, 0.0f);
+	//	Tile[i].size = XMFLOAT2(
+	//		TILE_SIZE,
+	//		TILE_SIZE
+	//	);
+	//	Tile[i].use = false;
+	//	Tile[i].txt = GRASS;
+	//	Tile[i].col = XMFLOAT4(
+	//		1.0f,
+	//		1.0f,
+	//		1.0f,
+	//		1.0f
+	//	);
+	//}
+	////タイル生成
+	//for (int y = 0; y < MapHeight; y++)
+	//{
+	//	for (int x = 0; x < MapWidth; x++)
+	//	{
+	//		int tileID = MapChip[y][x];
+	//		if (tileID != 0)
+	//		{
+	//			SetTile(
+	//				startPos.x + x * TILE_SIZE,
+	//				startPos.y - y * TILE_SIZE,
+	//				TILE_SIZE,
+	//				TILE_SIZE,
+	//				tileID - 1
+	//			);
+	//		}
+	//	}
+	//}
+	// 
+	// 
+//TILE* GetTile(void)
+//{
+//	return Tile.data();
+//}

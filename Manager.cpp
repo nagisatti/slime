@@ -51,10 +51,7 @@ void	Manager_Initialize()
 
 	//本来の形
 	Fade_Initialize(Direct3D_GetDevice(), Direct3D_GetDeviceContext());
-	SetScene(SCENE_GAME);	//最初に動かすシーンに切り替える
-
-
-
+	SetScene(SCENE_TITLE);	//最初に動かすシーンに切り替える
 }
 
 void	Manager_Finalize()
@@ -213,6 +210,6 @@ static void DrawPauseOverlay()
 	Shader_SetMatrix(XMMatrixOrthographicOffCenterLH(0.0f, width, height, 0.0f, 0.0f, 1.0f));
 	deviceContext->PSSetShaderResources(0, 1, &pauseTexture);
 	SetBlendState(BLENDSTATE_ALFA);
-	DrawSprite(XMFLOAT2(width / 2.0f, height / 2.0f), XMFLOAT2(width, height),
+	DrawSprite(XMFLOAT2(width / 2.0f, height / 2.0f), XMFLOAT2(width, height * -1.0f),
       XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f));
 }

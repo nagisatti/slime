@@ -119,7 +119,47 @@ void DrawSpriteCrop(XMFLOAT2 pos, XMFLOAT2 size, XMFLOAT4 col, float texRight)
 	g_pContext->Draw(4, 0);
 }
 
-void	DrawSpriteEx(XMFLOAT2 pos, XMFLOAT2 size, XMFLOAT4 col, int bno, int wc, int hc)
+void DrawSpriteCropUV(XMFLOAT2 pos, XMFLOAT2 size, XMFLOAT4 col,
+  float texLeft, float texRight, float texTop, float texBottom)
+{
+	g_pDevice = Direct3D_GetDevice();
+	g_pContext = Direct3D_GetDeviceContext();
+
+  texLeft = (std::clamp)(texLeft, 0.0f, 1.0f);
+	texRight = (std::clamp)(texRight, texLeft, 1.0f);
+	texTop = (std::clamp)(texTop, 0.0f, 1.0f);
+	texBottom = (std::clamp)(texBottom, texTop, 1.0f);
+
+	D3D11_MAPPED_SUBRESOURCE msr;
+	g_pContext->Map(g_pVertexBuffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &msr);
+	Vertex3D* v = (Vertex3D*)msr.pData;
+
+	const float hw = size.x * 0.5f;
+	const float hh = size.y * 0.5f;
+
+	v[0].position = { pos.x - hw, pos.y + hh, 0.0f };
+	v[0].color = col;
+   v[0].texCoord = { texLeft, texTop };
+	v[1].position = { pos.x + hw, pos.y + hh, 0.0f };
+	v[1].color = col;
+	v[1].texCoord = { texRight, texTop };
+	v[2].position = { pos.x - hw, pos.y - hh, 0.0f };
+	v[2].color = col;
+    v[2].texCoord = { texLeft, texBottom };
+	v[3].position = { pos.x + hw, pos.y - hh, 0.0f };
+	v[3].color = col;
+	v[3].texCoord = { texRight, texBottom };
+
+	g_pContext->Unmap(g_pVertexBuffer, 0);
+
+	UINT stride = sizeof(Vertex3D);
+	UINT offset = 0;
+	g_pContext->IASetVertexBuffers(0, 1, &g_pVertexBuffer, &stride, &offset);
+	g_pContext->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
+	g_pContext->Draw(4, 0);
+}
+
+void	DrawSpriteEx(XMFLOAT2 pos, XMFLOAT2 size, XMFLOAT4 col, int bno, int wc, int hc, float texW, float texH)
 {
 
 	g_pDevice = Direct3D_GetDevice();
@@ -138,6 +178,21 @@ void	DrawSpriteEx(XMFLOAT2 pos, XMFLOAT2 size, XMFLOAT4 col, int bno, int wc, in
 	//bnoの左上のテクスチャ座標を計算
 	float x = (bno % wc) * w;
 	float y = (bno / wc) * h;
+
+	//画像の大きさが渡されたときだけ、隣のコマのにじみ対策をする
+	//（ 0 のまま＝渡されていないときは何もしない）
+	if (texW > 0.0f && texH > 0.0f)
+	{
+		const float INSET_PIXEL_X = 0.0f;
+		const float INSET_PIXEL_Y = 2.0f;   // 線が残るなら 3.0f に
+
+		float insetU = INSET_PIXEL_X / texW;   // ピクセル → UV に変換
+		float insetV = INSET_PIXEL_Y / texH;
+		x += insetU;            // 左端を右へ（今は 0 なので動かない）
+		y += insetV;            // 上端を下へ
+		w -= insetU * 2.0f;     // 幅（今は変わらない）
+		h -= insetV * 2.0f;     // 高さを上下の分だけ狭める
+	}
 
 	// 指定の位置に指定のサイズ、色の四角形を描画する /////////テクスチャ追加
 	v[0].position = { pos.x - (size.x / 2), pos.y - (size.y / 2), 0.0f };
@@ -455,5 +510,66 @@ void DrawSpriteTxt(XMFLOAT2 pos, XMFLOAT2 size, float tx, float ty, float ts)
 
 	// ポリゴン描画命令発行
 	g_pContext->Draw(4, 0);//表示に使用する頂点数を指定
+
+}
+
+void DrawSpriteUV(XMFLOAT2 pos,XMFLOAT2 size,XMFLOAT4 color,XMFLOAT2 uvMin,XMFLOAT2 uvMax,float radian)
+{
+	g_pContext = Direct3D_GetDeviceContext();
+
+	D3D11_MAPPED_SUBRESOURCE msr{};
+
+	HRESULT hr = g_pContext->Map(g_pVertexBuffer,0,D3D11_MAP_WRITE_DISCARD,0,&msr);
+
+	if (FAILED(hr))	return;
+	
+	Vertex3D* v = static_cast<Vertex3D*>(msr.pData);
+
+	float halfWidth = size.x * 0.5f;
+	float halfHeight = size.y * 0.5f;
+
+	// 左上
+	v[0].position = {pos.x - halfWidth, pos.y + halfHeight, 0.0f};
+	v[0].color = color;
+	v[0].texCoord = { uvMin.x, uvMin.y };
+
+	// 右上
+	v[1].position = {pos.x + halfWidth, pos.y + halfHeight, 0.0f};
+	v[1].color = color;
+	v[1].texCoord = { uvMax.x, uvMin.y };
+
+	// 左下
+	v[2].position = {pos.x - halfWidth, pos.y - halfHeight, 0.0f};
+	v[2].color = color;
+	v[2].texCoord = { uvMin.x, uvMax.y };
+
+	// 右下
+	v[3].position = {pos.x + halfWidth, pos.y - halfHeight, 0.0f};
+	v[3].color = color;
+	v[3].texCoord = { uvMax.x, uvMax.y };
+
+	float cos = std::cos(radian);
+	float sin = std::sin(radian);
+
+	for (int i = 0; i < 4; ++i)
+	{
+		float x = v[i].position.x - pos.x;
+		float y = v[i].position.y - pos.y;
+
+		v[i].position.x = pos.x + x * cos - y * sin;
+		v[i].position.y = pos.y + x * sin + y * cos;
+	}
+
+	g_pContext->Unmap(g_pVertexBuffer, 0);
+
+	UINT stride = sizeof(Vertex3D);
+	UINT offset = 0;
+
+	g_pContext->IASetVertexBuffers(0, 1, &g_pVertexBuffer, &stride, &offset);
+
+	g_pContext->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
+
+	g_pContext->Draw(4, 0);
+
 
 }
