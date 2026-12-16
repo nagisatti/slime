@@ -158,6 +158,7 @@
     <ClCompile Include="mouse.cpp" />
     <ClCompile Include="movingRock.cpp" />
     <ClCompile Include="player.cpp" />
+    <ClCompile Include="poison.cpp" />
     <ClCompile Include="Result.cpp" />
     <ClCompile Include="shader.cpp" />
     <ClCompile Include="sprite.cpp" />
@@ -194,6 +195,7 @@
     <ClInclude Include="mouse.h" />
     <ClInclude Include="movingRock.h" />
     <ClInclude Include="player.h" />
+    <ClInclude Include="poison.h" />
     <ClInclude Include="Result.h" />
     <ClInclude Include="shader.h" />
     <ClInclude Include="sprite.h" />

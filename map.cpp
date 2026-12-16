@@ -3,7 +3,7 @@
 *
 *
 *    作成者 アキ  変更日 2026/12/09
-*    変更者 大塚　変更日 2026/12/14
+*    変更者 佐藤  変更日 2026/12/16
 *			
 //======================================================================================*/
 
@@ -22,6 +22,7 @@
 #include "mapEditor.h"
 #include "breakCeiling.h"
 #include "movingRock.h"
+#include "poison.h"
 
 
 //*****************************************************************************
@@ -107,7 +108,9 @@ void MapUpdate()
 	{
 		BreakCeilingUpdate();
 		MovingRockUpdate();
+		PoisonUpdate();
 	}
+	
 }
 
 //*****************************************************************************
@@ -152,6 +155,9 @@ void MapDraw()
 				break;
 			case BREAK_CEILING:
 				txt = STONE;
+				break;
+			case POISON:
+				txt = WATER - 1;
 				break;
 			}
 
@@ -201,6 +207,7 @@ const std::vector<TILE>& GetTiles()
 	return Tile;
 }
 
+// タイルが固体（触れる）か？
 bool TileIsSolid(int tileID)
 {
 	switch (tileID)

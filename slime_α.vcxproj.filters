@@ -153,6 +153,9 @@
     <ClCompile Include="waterGauge.cpp">
       <Filter>Game\Player</Filter>
     </ClCompile>
+    <ClCompile Include="poison.cpp">
+      <Filter>Game\Object</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="camera.h">
@@ -258,6 +261,9 @@
     </ClInclude>
     <ClInclude Include="waterGauge.h">
       <Filter>Game\Player</Filter>
+    </ClInclude>
+    <ClInclude Include="poison.h">
+      <Filter>Game\Object</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

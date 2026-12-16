@@ -4,7 +4,7 @@
 * 
 *    作成者 大塚  変更日 2026/11/26
 *    更新者 三代川  変更日 2026/11/30
-*   
+*	 更新者 佐藤  変更日 2026/12/16
 *
 //======================================================================================*/
 #ifndef PLAYER_H
@@ -106,6 +106,10 @@ private:
 
 	float m_trailTimer = 0.0f;//跡を出してからの経過時間
 
+	int m_poisonCount = 0;//毒の回数
+	float m_poisonDamage = 0.0f;//毒のダメージ
+	float m_poisonTimer = 0.0f;// 毒のタイマー
+
 	// 移動
 	//XMFLOAT2 move = { 10.0f , 5.0f };
 
@@ -135,6 +139,9 @@ public:
     int GetForm() const { return m_form; }
 	XMFLOAT2 GetStretchDirection() const{ return m_stretchDirection; }
 	float GetTrailTimer() const { return m_trailTimer; }
+	int GetPoisonCount() const { return m_poisonCount; }
+	float GetPoisonDamage() const { return m_poisonDamage; }
+	float GetPoisonTimar() const { return m_poisonTimer; }
 
 	XMFLOAT2 GetSize() const {
       const float waterRate = m_maxWater > 0.0f
@@ -164,6 +171,9 @@ public:
 	void SetForm(int form) { m_form = form; }
 	void SetStretchDirection(const XMFLOAT2& direction){ m_stretchDirection = direction; }
 	void SetTrailTimer(float timer) { m_trailTimer = timer; }
+	void SetPoisonCount(int poisonCount) { m_poisonCount = poisonCount;}
+	void SetPoisonDamage(float poisonDamage) { m_poisonDamage = poisonDamage; }
+	void SetPoisonTimer(float poisonTimer) { m_poisonTimer = poisonTimer; }
 };
 
 //*****************************************************************************
@@ -178,6 +188,7 @@ void PlayerClearTransform();
 bool PlayerTakeDamage(float damage);
 bool HitTestBody(const XMFLOAT2& pos, const XMFLOAT2& size, XMFLOAT2& hitPos, XMFLOAT2& hitSize);
 void PlayerCollectItem(int itemType);
+void PlayerPoisonUpdate();
 
 const XMFLOAT2& PlayerGetPos();
 Player* GetPlayer();
