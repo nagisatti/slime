@@ -6,6 +6,7 @@
 *    更新者 三代川  変更日 2026/12/14
 *    更新者 アキ  変更日 2026/12/03
 *	 更新者 佐藤  変更日 2026/12/16
+*	 更新者 菅原  変更日 2026/12/18
 *
 //======================================================================================*/
 
@@ -75,7 +76,9 @@ static constexpr float INVINCIBLE_TIME{ 2.0f };//無敵時間
 static constexpr float INVINCIBLE_ALPHA{ 0.6f };//無敵時のα値
 
 //--------------------毒--------------------
-static constexpr float POISON_COOLTIME{ 3.0f };// 毒のクールタイム	
+static constexpr float POISON_COOLTIME{ 3.0f };// 毒のクールタイム
+static constexpr int POISON_COUNT{ 5 };
+static constexpr float POISON_DAMAGE{ 5.0f };
 
 struct Trail
 {
@@ -357,6 +360,7 @@ void PlayerUpdate()
 
 	//中身を取り出す
 	Player& player = *g_player;
+	PlayerPoisonUpdate();
 
 	if (g_transformTimer > 0.0f)
 	{
@@ -1698,7 +1702,17 @@ bool PlayerTakeDamage(float damage)
 //*****************************************************************************
 void PlayerCollectItem(int itemType)
 {
-	if (!g_player) return;
+    if (!g_player)
+	{
+		return;
+	}
+
+	if (itemType == MUSHROOM)
+	{
+		g_player->SetPoisonCount(POISON_COUNT);
+		g_player->SetPoisonDamage(POISON_DAMAGE);
+		g_player->SetPoisonTimer(0.0f);
+   }
 
 	// 水分回復。上限はSetWaterで制限される
 	g_player->SetWater(g_player->GetWater() + 20.0f);
