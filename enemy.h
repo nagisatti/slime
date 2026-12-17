@@ -28,12 +28,16 @@ enum ENEMY_TYPE {
 	LOOSE_WATER_MONSTER,	// タイプ	水を吸い取るモンスター
 	CROW,					// タイプ	カラス
 	MOLE,
+	BAT,
 
 	ENEMY_TYPE_MAX			// タイプ	最大（for用）
 };
 
 //--------------------最大エネミー数--------------------
 constexpr int ENEMY_MAX = 100;
+static constexpr float ENEMY_FRAME_TIME{ 1.0f / 60.0f };
+
+
 
 //*****************************************************************************
 // クラス
@@ -44,9 +48,10 @@ public:
 	enum STATE {
 		IDLE = 0,
 		MOVE,
+		ATTACK,
 	};
 protected:
-	ENEMY_TYPE m_type;
+	ENEMY_TYPE m_waveTimeype;
 	STATE m_state = IDLE;
 
 	XMFLOAT2 m_velocity{ 0.0f, 0.0f };// 速度
@@ -60,10 +65,11 @@ protected:
 
 	int m_animFrame = 0;// アニメーションフレーム
 	int m_animTimer = 0;// アニメーションタイマー
+	bool m_deleteRequest = false;
 
 public:
 	Enemy(XMFLOAT2 initialPos, float initialHp, ENEMY_TYPE type)
-		: Character(initialPos, initialHp), m_type(type) {
+		: Character(initialPos, initialHp), m_waveTimeype(type) {
 	}
 	virtual ~Enemy() = default;
 	// １体ごと
@@ -75,7 +81,7 @@ public:
 
 
 	STATE GetState() const { return m_state; }
-	ENEMY_TYPE GetType() const { return m_type; }
+	ENEMY_TYPE GetType() const { return m_waveTimeype; }
 	const XMFLOAT2& GetVelocity() const { return m_velocity; }
 	const XMFLOAT2& GetScale() const { return m_scale; }
 	const XMFLOAT4& GetColor() const { return m_color; }
@@ -92,6 +98,10 @@ public:
 	void SetIsGround(bool isGround) { m_isGrounded = isGround; }
 	void SetContactTrigger(bool contactTrigger) { m_contactTrigger = contactTrigger; }
 	
+
+	void RequestDelete(){m_deleteRequest= true;}
+
+	bool ConfirmDelete() const{return m_deleteRequest;}
 
 };
 

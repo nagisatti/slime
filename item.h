@@ -28,6 +28,7 @@ enum ITEM_TYPE {
 	YUKI,					// タイプ	雪
 	KAGI,					// タイプ	カラス
 	PAN,					// タイプ	パン
+	GLOWING_ORE,			// タイプ	光る鉱石
 
 	ITEM_TYPE_MAX			// タイプ	最大（for用）
 };

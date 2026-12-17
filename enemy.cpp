@@ -26,6 +26,7 @@
 #include "dog.h"
 #include "crow.h"
 #include "mole.h"
+#include "bat.h"
 
 //確認用
 #include "shader.h"
@@ -71,6 +72,7 @@ void EnemyInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 	
 	// エネミー作成
 	CreateEnemy(XMFLOAT2{ 8.0f, -0.5f }, MOLE);
+	CreateEnemy(XMFLOAT2{ 10.0f, 3.0f }, BAT);
 	CreateEnemy(XMFLOAT2{ -4.0f, 2.0f }, DOG);
 	CreateEnemy(XMFLOAT2{ 58.0f, 5.0f }, CROW);
 	CreateEnemy(XMFLOAT2{ 58.0f, -2.0f }, DOG);
@@ -106,13 +108,21 @@ void EnemyUpdate()
 		if (g_enemy[i] != nullptr)
 		{
 			g_enemy[i]->Update();
+
+			if (g_enemy[i]->ConfirmDelete())
+			{
+				DeleteEnemy(i);
+			}
 		}
 	}
+
 
 	if (Keyboard_IsKeyDownTrigger(KK_E))
 	{
 		DeleteEnemy(0);
 	}
+
+
 }
 
 //*****************************************************************************
@@ -152,6 +162,9 @@ Enemy* CreateEnemy(XMFLOAT2 position, ENEMY_TYPE type)
 			break;
 		case MOLE:
 			enemy = new Mole(position, 10.0f);
+			break;
+		case BAT:
+			enemy = new Bat(position, 10.0f);
 			break;
 		default:
 			return nullptr;

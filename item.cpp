@@ -4,7 +4,7 @@
 *
 *    作成者 佐藤  変更日 2026/11/29
 *    更新者 大塚  変更日 2026/12/14
-*
+*	 更新者 佐藤  変更日 2026/12/14
 *
 //======================================================================================*/
 
@@ -21,6 +21,7 @@
 #include "collision.h"
 
 #include "player.h"
+#include "lighting.h"
 
 //確認用
 #include "shader.h"
@@ -67,7 +68,7 @@ void ItemInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 	assert(g_Texture);//読み込み失敗時にダイアログを表示
 
 	// アイテム作成
-	//CreateItem(XMFLOAT2{ 5.0f, 1.0f }, RINGO);
+	CreateItem(XMFLOAT2{ 3.0f, 1.0f }, GLOWING_ORE);
 	//CreateItem(XMFLOAT2{ 7.0f, 2.5f }, PAN);
 	//CreateItem(XMFLOAT2{ 9.0f, 1.0f }, PAN);
 	CreateItem(XMFLOAT2{ 23.0f, 4.5f }, RINGO);
@@ -161,9 +162,14 @@ void Item::Update()
 
 			SetContactTrigger(true);
 
-			if (itemType == RINGO)				// 仮　タイプがリンゴなら
+			if (itemType != PAN)				// 仮　タイプがパンでないなら
 			{
 				SetDelete(true);// 自分に消去の予約
+			}
+
+			if (itemType == GLOWING_ORE)
+			{
+				SetLightPower(2.0f, 600);
 			}
 		}
 	}
@@ -216,6 +222,9 @@ void Item::Draw()
 		break;
 	case PAN:
 		m_animFrame = 2;
+		break;
+	case GLOWING_ORE:
+		m_animFrame = 0.5;
 		break;
 	}
 

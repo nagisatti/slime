@@ -53,4 +53,11 @@ void LightingFinalize();
 void LightingUpdate();
 void LightingDraw();
 
+// ライトの強さの設定
+// power    強さ　１以上なら強化　　１以下なら弱体化
+// time     設定する時間      60で1秒
+void SetLightPower(float power, int time);
+
+float LightPowerUpdate();
+
 #endif // !LIGHTING_H#pragma once
