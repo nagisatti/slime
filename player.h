@@ -1,54 +1,54 @@
 /*======================================================================================//
-*  Eplayerƒwƒbƒ_
-*    ƒvƒŒƒCƒ„[‚Ìó‘Ô‚ğ•\‚·Œ^‚ÆA‰Šú‰»EXV‚Ég‚¤ŠÖ”‚ğéŒ¾‚·‚éB
+*  ãƒ»playerãƒ˜ãƒƒãƒ€
+*    ãƒ—ãƒ¬ã‚¤ãƒ¤ãƒ¼ã®çŠ¶æ…‹ã‚’è¡¨ã™å‹ã¨ã€åˆæœŸåŒ–ãƒ»æ›´æ–°ã«ä½¿ã†é–¢æ•°ã‚’å®£è¨€ã™ã‚‹ã€‚
 * 
-*    ì¬Ò ‘å’Ë  •ÏX“ú 2026/11/26
-*    XVÒ O‘ãì  •ÏX“ú 2026/11/30
-*	 XVÒ ²“¡  •ÏX“ú 2026/12/16
+*    ä½œæˆè€… å¤§å¡š  å¤‰æ›´æ—¥ 2026/11/26
+*    æ›´æ–°è€… ä¸‰ä»£å·  å¤‰æ›´æ—¥ 2026/12/14
+*    æ›´æ–°è€… ä½è—¤  å¤‰æ›´æ—¥ 2026/12/16
 *
 //======================================================================================*/
 #ifndef PLAYER_H
 #define PLAYER_H
 
 //*****************************************************************************
-// ƒCƒ“ƒNƒ‹[ƒhƒtƒ@ƒCƒ‹
+// ã‚¤ãƒ³ã‚¯ãƒ«ãƒ¼ãƒ‰ãƒ•ã‚¡ã‚¤ãƒ«
 //*****************************************************************************
 #include "character.h"
 #include <algorithm>
 
 //*****************************************************************************
-// ’è”
+// å®šæ•°
 //*****************************************************************************
-//ˆÈ‰º‚Ì’è”‚É‚Íd—l‘’Ê‚è‚Ì”’l‚ğ“ü‚ê‚Ä‚¢‚Ü‚·iŒã‚Ù‚Ç•ÏX‚·‚é‰Â”\«‘åj
-//--------------------ƒTƒCƒY--------------------
+//ä»¥ä¸‹ã®å®šæ•°ã«ã¯ä»•æ§˜æ›¸é€šã‚Šã®æ•°å€¤ã‚’å…¥ã‚Œã¦ã„ã¾ã™ï¼ˆå¾Œã»ã©å¤‰æ›´ã™ã‚‹å¯èƒ½æ€§å¤§ï¼‰
+//--------------------ã‚µã‚¤ã‚º--------------------
 static constexpr XMFLOAT2 PLAYER_BASE_SIZE{ 1.0f, 1.0f };
-static constexpr XMFLOAT2 PLAYER_SCALE{ 1.5f, 1.5f };//‘å‚«‚³‚Ì”{—¦
+static constexpr XMFLOAT2 PLAYER_SCALE{ 1.5f, 1.5f };//å¤§ãã•ã®å€ç‡
 
-//--------------------ˆÚ“®--------------------
-static constexpr float PLAYER_SPEED_MAX{ 1.5f };//ƒvƒŒƒCƒ„[ˆÚ“®‚ÌÅ‘å‘¬“x
+//--------------------ç§»å‹•--------------------
+static constexpr float PLAYER_SPEED_MAX{ 1.5f };//ãƒ—ãƒ¬ã‚¤ãƒ¤ãƒ¼ç§»å‹•ã®æœ€å¤§é€Ÿåº¦
 
-//--------------------ƒ_ƒbƒVƒ…--------------------
-static constexpr float PLAYER_DASH_LENGTH{ 3.0f };//ƒ_ƒbƒVƒ…‚ÌˆÚ“®‹——£
-static constexpr float PLAYER_DASH_TIME{ 0.5f };//ƒ_ƒbƒVƒ…‚ÌŠÔ
-static constexpr float PLAYER_DASH_CD{ 0.5f };//ƒ_ƒbƒVƒ…‚ÌƒN[ƒ‹ƒ^ƒCƒ€
+//--------------------ãƒ€ãƒƒã‚·ãƒ¥--------------------
+static constexpr float PLAYER_DASH_LENGTH{ 3.0f };//ãƒ€ãƒƒã‚·ãƒ¥ã®ç§»å‹•è·é›¢
+static constexpr float PLAYER_DASH_TIME{ 0.5f };//ãƒ€ãƒƒã‚·ãƒ¥ã®æ™‚é–“
+static constexpr float PLAYER_DASH_CD{ 0.5f };//ãƒ€ãƒƒã‚·ãƒ¥ã®ã‚¯ãƒ¼ãƒ«ã‚¿ã‚¤ãƒ 
 
-//--------------------ƒWƒƒƒ“ƒv--------------------
-static constexpr float PLAYER_JUMP_HEIGHT{ 3.0f };//ƒWƒƒƒ“ƒv‚Ì‚‚³
-static constexpr float PLAYER_JUMP_TIME{ 0.5f };//ƒWƒƒƒ“ƒv‚ÌŠÔ
-static constexpr float PLAYER_JUMP_SPEED{ 5.5f };//ƒWƒƒƒ“ƒv‚Ì‰‘¬“x
+//--------------------ã‚¸ãƒ£ãƒ³ãƒ—--------------------
+static constexpr float PLAYER_JUMP_HEIGHT{ 3.0f };//ã‚¸ãƒ£ãƒ³ãƒ—ã®é«˜ã•
+static constexpr float PLAYER_JUMP_TIME{ 1.1f };//ã‚¸ãƒ£ãƒ³ãƒ—ã®æ™‚é–“
+static constexpr float PLAYER_JUMP_SPEED{ 7.66f };//ã‚¸ãƒ£ãƒ³ãƒ—ã®åˆé€Ÿåº¦
 
-//--------------------d—Í--------------------
+//--------------------é‡åŠ›--------------------
 static constexpr float GRAVITY{ 9.8f };
 
-//--------------------ŒvZ‚·‚é’è”--------------------
+//--------------------è¨ˆç®—ã™ã‚‹å®šæ•°--------------------
 static constexpr float FRAME_TIME{ 1.0f / 60.0f };
-//‚P•b“–‚½‚è‚Ìƒ_ƒbƒVƒ…‚Ì‘¬‚³i‹——£ / ŠÔj
+//ï¼‘ç§’å½“ãŸã‚Šã®ãƒ€ãƒƒã‚·ãƒ¥ã®é€Ÿã•ï¼ˆè·é›¢ / æ™‚é–“ï¼‰
 static constexpr float PLAYER_DASH_SPEED{ PLAYER_DASH_LENGTH / PLAYER_DASH_TIME };
 
-static constexpr float TRANSFORM_TIME = 5.0f; // •ÏŒ`‚·‚é•b”
+static constexpr float TRANSFORM_TIME = 5.0f; // å¤‰å½¢ã™ã‚‹ç§’æ•°
 
 //*****************************************************************************
-// \‘¢‘Ì
+// æ§‹é€ ä½“
 //*****************************************************************************
 struct DetachedBody
 {
@@ -62,7 +62,7 @@ struct DetachedBody
 };
 
 //*****************************************************************************
-// ƒNƒ‰ƒX
+// ã‚¯ãƒ©ã‚¹
 //*****************************************************************************
 class Player : public Character
 {
@@ -81,36 +81,36 @@ private:
 	XMFLOAT2 m_velocity{ 0.0f, 0.0f };
 	XMFLOAT2 m_scale{ PLAYER_SCALE };
 
-	float m_decelerationX{ 99999.0f };//Œ¸‘¬“x
+	float m_decelerationX{ 99999.0f };//æ¸›é€Ÿåº¦
 
-	float m_dashTimer{ 0.0f };   //ƒ_ƒbƒVƒ…‚ğ‰‚ß‚Ä‚©‚ç‚ÌŒo‰ßŠÔ
-	float m_dashCDTimer{ 0.0f }; //ƒN[ƒ‹ƒ^ƒCƒ€‚Ìc‚èŠÔ
-	float m_direction{ 1.0f };   //ƒ_ƒbƒVƒ…‚ÌŒü‚«i‰E1.0f@¶-1.0fj
-	bool m_isGrounded{ true };   //’n–Ê‚É‚¢‚é‚©
+	float m_dashTimer{ 0.0f };   //ãƒ€ãƒƒã‚·ãƒ¥ã‚’åˆã‚ã¦ã‹ã‚‰ã®çµŒéæ™‚é–“
+	float m_dashCDTimer{ 0.0f }; //ã‚¯ãƒ¼ãƒ«ã‚¿ã‚¤ãƒ ã®æ®‹ã‚Šæ™‚é–“
+	float m_direction{ 1.0f };   //ãƒ€ãƒƒã‚·ãƒ¥ã®å‘ãï¼ˆå³1.0fã€€å·¦-1.0fï¼‰
+	bool m_isGrounded{ true };   //åœ°é¢ã«ã„ã‚‹ã‹
 
-	// …•ªƒQ[ƒW‚Åg—p
-	float m_water{ 0.0f };           // ƒvƒŒƒCƒ„[‚ÌŒ»İ‚Ì…•ª—Ê
-	float m_maxWater{ 100.0f };      // Å‘å…•ª—Ê
-	float m_slowRateWater{ 0.0f };   // …•ªŒ¸‘¬—¦
-	float m_decayWater{ 1.5f };      // …•ªŒ¸­—¦
-	float m_maxLength{ 5.0f };       // g‘Ì‚ğL‚Î‚¹‚éÅ‘å‹——£
-	float m_longerSpeed{ 1.5f };     // g‘Ì‚ğL‚Î‚·‘¬“x
-	float m_currentLength{ 0.0f };   // Œ»İ‚ÌL‚Ñ‚½‹——£
+	// æ°´åˆ†ã‚²ãƒ¼ã‚¸ã§ä½¿ç”¨
+	float m_water{ 0.0f };           // ãƒ—ãƒ¬ã‚¤ãƒ¤ãƒ¼ã®ç¾åœ¨ã®æ°´åˆ†é‡
+	float m_maxWater{ 100.0f };      // æœ€å¤§æ°´åˆ†é‡
+	float m_slowRateWater{ 0.0f };   // æ°´åˆ†æ¸›é€Ÿç‡
+	float m_decayWater{ 1.5f };      // æ°´åˆ†æ¸›å°‘ç‡
+	float m_maxLength{ 5.0f };       // èº«ä½“ã‚’ä¼¸ã°ã›ã‚‹æœ€å¤§è·é›¢
+	float m_longerSpeed{ 1.5f };     // èº«ä½“ã‚’ä¼¸ã°ã™é€Ÿåº¦
+	float m_currentLength{ 0.0f };   // ç¾åœ¨ã®ä¼¸ã³ãŸè·é›¢
 
-	XMFLOAT2 m_stretchStart{}; // L‚Î‚µn‚ß‚½ˆÊ’u
-	XMFLOAT2 m_stretchTip{};   // Œ»İ‚Ìæ’[‚ÌˆÊ’u
-	XMFLOAT2 m_stretchDirection{ 0.0f, 0.0f }; // L‚Î‚·Œü‚«‚Ì•Û‘¶
+	XMFLOAT2 m_stretchStart{}; // ä¼¸ã°ã—å§‹ã‚ãŸä½ç½®
+	XMFLOAT2 m_stretchTip{};   // ç¾åœ¨ã®å…ˆç«¯ã®ä½ç½®
+	XMFLOAT2 m_stretchDirection{ 0.0f, 0.0f }; // ä¼¸ã°ã™å‘ãã®ä¿å­˜
 
-	int m_texFrame{ 0 };//ƒeƒNƒXƒ`ƒƒ—p‚Ì•Ï”
-	int m_form{ -1 };//æ“¾‚µ‚½ƒAƒCƒeƒ€‚É‘Î‰‚·‚é•Ïgó‘Ô
+	int m_texFrame{ 0 };//ãƒ†ã‚¯ã‚¹ãƒãƒ£ç”¨ã®å¤‰æ•°
+	int m_form{ -1 };//å–å¾—ã—ãŸã‚¢ã‚¤ãƒ†ãƒ ã«å¯¾å¿œã™ã‚‹å¤‰èº«çŠ¶æ…‹
 
-	float m_trailTimer = 0.0f;//Õ‚ğo‚µ‚Ä‚©‚ç‚ÌŒo‰ßŠÔ
+	float m_trailTimer = 0.0f;//è·¡ã‚’å‡ºã—ã¦ã‹ã‚‰ã®çµŒéæ™‚é–“
 
-	int m_poisonCount = 0;//“Å‚Ì‰ñ”
-	float m_poisonDamage = 0.0f;//“Å‚Ìƒ_ƒ[ƒW
-	float m_poisonTimer = 0.0f;// “Å‚Ìƒ^ƒCƒ}[
+	int m_poisonCount = 0;//æ¯’ã®å›æ•°
+	float m_poisonDamage = 0.0f;//æ¯’ã®ãƒ€ãƒ¡ãƒ¼ã‚¸
+	float m_poisonTimer = 0.0f;// æ¯’ã®ã‚¿ã‚¤ãƒãƒ¼
 
-	// ˆÚ“®
+	// ç§»å‹•
 	//XMFLOAT2 move = { 10.0f , 5.0f };
 
 
@@ -177,7 +177,7 @@ public:
 };
 
 //*****************************************************************************
-// ƒvƒƒgƒ^ƒCƒvéŒ¾
+// ãƒ—ãƒ­ãƒˆã‚¿ã‚¤ãƒ—å®£è¨€
 //*****************************************************************************
 void PlayerInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext);
 void PlayerFinalize();

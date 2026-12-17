@@ -154,6 +154,14 @@
       <Filter>Game\Player</Filter>
     </ClCompile>
     <ClCompile Include="poison.cpp">
+    </ClCompile>
+    <ClCompile Include="bat.cpp">
+      <Filter>Game\Enemy</Filter>
+    </ClCompile>
+    <ClCompile Include="chibi.cpp">
+      <Filter>Game\Object</Filter>
+    </ClCompile>
+    <ClCompile Include="chibiUI.cpp">
       <Filter>Game\Object</Filter>
     </ClCompile>
   </ItemGroup>
@@ -263,6 +271,14 @@
       <Filter>Game\Player</Filter>
     </ClInclude>
     <ClInclude Include="poison.h">
+    </ClInclude>  
+    <ClInclude Include="bat.h">
+      <Filter>Game\Enemy</Filter>
+    </ClInclude>
+    <ClInclude Include="chibi.h">
+      <Filter>Game\Object</Filter>
+    </ClInclude>
+    <ClInclude Include="chibiUI.h">
       <Filter>Game\Object</Filter>
     </ClInclude>
   </ItemGroup>

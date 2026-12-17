@@ -3,7 +3,7 @@
 *    プレイヤーの動きや状態を書いてる
 *
 *    作成者 大塚  変更日 2026/12/14
-*    更新者 三代川  変更日 2026/12/11
+*    更新者 三代川  変更日 2026/12/14
 *    更新者 アキ  変更日 2026/12/03
 *	 更新者 佐藤  変更日 2026/12/16
 *
@@ -47,8 +47,20 @@ static constexpr float PLAYER_DEAD_LINE{ -5.0f };//プレイヤーが死亡判�
 
 //--------------------テクスチャのコマ数上限--------------------
 static constexpr int MOVE_FRAME_MAX{ 7 };//移動テクスチャの上限
-static constexpr int JUMP_FRAME_MAX{ 2 };//ジャンプテクスチャの上限
+static constexpr int JUMP_FRAME_MAX{ 8 };//ジャンプテクスチャの上限
 static constexpr int DASH_FRAME_MAX{ 6 };//ダッシュテクスチャの上限
+
+static constexpr int JUMP_TAKEOFF_LAST{ 2 };//踏み切りの最後のコマ
+static constexpr int JUMP_RISE_FRAME{ 3 };//上昇中のコマ
+static constexpr int JUMP_APEX_FRAME{ 4 };//頂上のコマ
+static constexpr int JUMP_FALL_FRAME{ 5 };//落下中のコマ
+static constexpr int JUMP_LAND_FIRST{ 6 };//着地の最初のコマ
+static constexpr int JUMP_LAND_LAST{ 8 };//着地の最後のコマ
+
+//--------------------ジャンプ--------------------
+static constexpr float JUMP_APEX_RANGE{ 1.0f };//頂点とみなす速さの値
+static constexpr int JUMP_ANIM_WAIT{ 4 };//何フレームごとにコマを進めるか
+
 
 //--------------------跡関係--------------------
 static constexpr int TRAIL_MAX{ 32 };//同時に出せる量
@@ -75,7 +87,6 @@ struct Trail
 };
 
 static Trail g_trails[TRAIL_MAX] = {};//跡を入れておく配列
-static ID3D11ShaderResourceView* g_effectTexture = nullptr;
 
 
 struct TestBlock
@@ -107,7 +118,9 @@ namespace
 //プレイヤー専用のテクスチャ
 static ID3D11ShaderResourceView* g_playerTexture = nullptr;
 static ID3D11ShaderResourceView* g_playerJumpTexture = nullptr;
+static ID3D11ShaderResourceView* g_playerDashTexture = nullptr;
 static ID3D11ShaderResourceView* g_formTexture = nullptr;
+static ID3D11ShaderResourceView* g_effectTexture = nullptr;
 
 static ID3D11ShaderResourceView* g_stretchTexture = nullptr;
 static ID3D11ShaderResourceView* g_stretchVerticalTexture = nullptr;
@@ -116,6 +129,9 @@ static	ID3D11Device* g_pDevice = NULL;
 static	ID3D11DeviceContext* g_pContext = NULL;
 
 static float g_invincibleTimer = 0.0f;//無敵の残り時間
+
+static int g_jumpAnimCount = 0;//コマ用の待ちカウンタ
+static bool g_isLanding = false;//着地アニメを再生中か
 
 //*****************************************************************************
 // プロトタイプ宣言
@@ -161,6 +177,9 @@ static void DrawTrails();
 //--------------------無敵関数--------------------
 static void UpdateDamage(Player& player);
 
+//--------------------ジャンプ関数--------------------
+static bool StepJumpAnim();
+
 #pragma endregion
 
 //*****************************************************************************
@@ -196,10 +215,19 @@ void PlayerInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 	//ジャンプ
 	metadata = {};
 	image.Release();
-	hr = LoadFromWICFile(L"asset\\texture\\jyanputohurikotohensin_02_2.png", WIC_FLAGS_IGNORE_SRGB, &metadata, image);
+	hr = LoadFromWICFile(L"asset\\texture\\jump.png", WIC_FLAGS_IGNORE_SRGB, &metadata, image);
 	if (SUCCEEDED(hr))
 	{
 		hr = CreateShaderResourceView(Direct3D_GetDevice(), image.GetImages(), image.GetImageCount(), metadata, &g_playerJumpTexture);
+	}
+
+	//ダッシュ
+	metadata = {};
+	image.Release();
+	hr = LoadFromWICFile(L"asset\\texture\\jyanputohurikotohensin_02_2.png", WIC_FLAGS_IGNORE_SRGB, &metadata, image);
+	if (SUCCEEDED(hr))
+	{
+		hr = CreateShaderResourceView(Direct3D_GetDevice(), image.GetImages(), image.GetImageCount(), metadata, &g_playerDashTexture);
 	}
 
    // アイテム変身用テクスチャ
@@ -460,6 +488,10 @@ void PlayerDraw()
 	float alpha = (g_invincibleTimer > 0.0f) ? INVINCIBLE_ALPHA : 1.0f;
 	XMFLOAT4 color = { 1.0f, 1.0f, 1.0f, alpha };
 
+	//ジャンプ画像を使うかどうか（ジャンプ中or着地アニメ中）
+	const bool useJumpTex = (player.GetState() == Player::JUMP) || (player.GetState() == Player::IDLE && g_isLanding);
+
+
 	DrawTrails();
 
 	//テクスチャ
@@ -507,7 +539,28 @@ void PlayerDraw()
 		);
 	}
 
-	if (player.GetState() == Player::JUMP ||player.GetState() == Player::DASH)
+	//ジャンプ
+	if (useJumpTex)
+	{
+		XMFLOAT2 drawSize{
+			player.GetSize().x * player.GetDirection(),
+			-player.GetSize().y
+		};
+
+		Direct3D_GetDeviceContext()->PSSetShaderResources(0, 1, &playerTexture);
+		if (form >= 0)
+		{
+			DrawSpriteEx(player.GetPos(), drawSize, COLOR_PLAYER, form, 3, 3);
+		}
+		else
+		{
+			Direct3D_GetDeviceContext()->PSSetShaderResources(0, 1, &g_playerJumpTexture);
+			DrawSpriteEx(player.GetPos(), drawSize, COLOR_PLAYER, player.GetTexFrame(), 3, 3, 1024.0f, 1024.0f);
+		}
+
+	}
+
+	if (player.GetState() == Player::DASH)
 	{
 		XMFLOAT2 drawSize{
 			player.GetSize().x * player.GetDirection(),
@@ -521,7 +574,7 @@ void PlayerDraw()
 		}
 		else
 		{
-			Direct3D_GetDeviceContext()->PSSetShaderResources(0, 1, &g_playerJumpTexture);
+			Direct3D_GetDeviceContext()->PSSetShaderResources(0, 1, &g_playerDashTexture);
 			DrawSpriteEx(player.GetPos(), drawSize, COLOR_PLAYER, player.GetTexFrame(), 4, 4, 1024.0f, 1024.0f);
 		}
 	}
@@ -666,11 +719,30 @@ static void PlayerIdle(Player& player)
 
 	//今のコマ番号を取り出す
 	int frame = player.GetTexFrame();
-	frame--;
 
-	if (frame < 0)
+	//着地アニメを再生中
+	if (g_isLanding)
 	{
-		frame = 0;
+		//着地アニメ
+		if (StepJumpAnim())
+		{
+			frame++;
+			if (frame > JUMP_LAND_LAST)
+			{
+				//着地アニメ終了
+				g_isLanding = false;
+				frame = 0;
+			}
+		}
+	}
+	else
+	{
+		//移動終了時のアニメーション巻き戻し
+		frame--;
+		if (frame < 0)
+		{
+			frame = 0;
+		}
 	}
 
 	player.SetTexFrame(frame);
@@ -724,6 +796,13 @@ static void PlayerMove(Player& player)
 	if (CheckJumpAndDash(player))
 	{
 		return;
+	}
+
+	//着地アニメ再生中に歩き出したら、移動の0コマ目からやり直す
+	if (g_isLanding)
+	{
+		g_isLanding = false;
+		player.SetTexFrame(0);
 	}
 
 	XMFLOAT2 direction{ 0.0f, 0.0f };
@@ -805,13 +884,39 @@ static void PlayerJump(Player& player)
 	//空中でも左右に動ける
 	ApplyMoveInput(player);
 
-	int frame = player.GetTexFrame();
-	frame++;
+	//「+」：上　「-」：下
+	const float vy = player.GetVelocity().y;
 
-	if (frame > JUMP_FRAME_MAX)
+	int frame = player.GetTexFrame();
+	if (vy < -JUMP_APEX_RANGE)
 	{
-		frame = JUMP_FRAME_MAX;
+		//落下中
+		frame = JUMP_FALL_FRAME;
 	}
+	else if (vy < JUMP_APEX_RANGE)
+	{
+		//頂上付近
+		frame = JUMP_APEX_FRAME;
+	}
+	else if (frame <= JUMP_TAKEOFF_LAST)
+	{
+		//踏み切り中
+		if (StepJumpAnim())
+		{
+			frame++;
+		}
+	}
+	else
+	{
+		//上昇中
+		frame = JUMP_RISE_FRAME;
+	}
+
+
+	//if (frame > JUMP_FRAME_MAX)
+	//{
+	//	frame = JUMP_FRAME_MAX;
+	//}
 	player.SetTexFrame(frame);
 }
 
@@ -861,12 +966,33 @@ static void PlayerDash(Player& player)
 static void StartJump(Player& player)
 {
 	XMFLOAT2 velocity = player.GetVelocity();
-	//上向きに初速度を与える
-	velocity.y = PLAYER_JUMP_SPEED;
+
+	//√(2xジャンプ高さx重力)を実装
+	velocity.y = std::sqrtf(2.0f * PLAYER_JUMP_HEIGHT * GRAVITY);
+
 	player.SetVelocity(velocity);
 	player.SetIsGround(false);
 	player.SetState(Player::JUMP);
 	player.SetTexFrame(0);
+	g_jumpAnimCount = 0;
+	g_isLanding = false;//着地中にジャンプしたら着地アニメを中断
+}
+
+//*****************************************************************************
+// 特定のフレーム数まで来たらtureを返す
+//*****************************************************************************
+static bool StepJumpAnim()
+{
+	g_jumpAnimCount++;
+
+	//4フレーム経ったら
+	if (g_jumpAnimCount <= JUMP_ANIM_WAIT)
+	{
+		g_jumpAnimCount = 0;
+		return true;
+	}
+
+	return false;
 }
 
 //*****************************************************************************
@@ -991,6 +1117,7 @@ static void StartDash(Player& player)
 	player.SetDashTimer(0.0f);
 	player.SetState(Player::DASH);
 	player.SetTexFrame(4);
+	g_isLanding = false;//着地アニメの中断
 }
 
 //*****************************************************************************
@@ -1269,6 +1396,10 @@ static void MoveAndCollide(Player& player)
 	if (isLanded && player.GetState() == Player::JUMP)
 	{
 		player.SetState(Player::IDLE);
+
+		player.SetTexFrame(JUMP_LAND_FIRST);
+		g_jumpAnimCount = 0;
+		g_isLanding = true;
 	}
 	else if (!isLanded && (player.GetState() == Player::IDLE || player.GetState() == Player::MOVE))
 	{
