@@ -5,7 +5,7 @@
 *    作成者 大塚  変更日 2026/12/14
 *    更新者 三代川  変更日 2026/12/14
 *    更新者 アキ  変更日 2026/12/03
-*
+*	 更新者 佐藤  変更日 2026/12/16
 *
 //======================================================================================*/
 
@@ -73,6 +73,9 @@ static constexpr float TRAIL_BACK_RATE{ 0.9f };//後ろにずらす量
 //--------------------無敵時間--------------------
 static constexpr float INVINCIBLE_TIME{ 2.0f };//無敵時間
 static constexpr float INVINCIBLE_ALPHA{ 0.6f };//無敵時のα値
+
+//--------------------毒--------------------
+static constexpr float POISON_COOLTIME{ 3.0f };// 毒のクールタイム	
 
 struct Trail
 {
@@ -436,8 +439,10 @@ void PlayerUpdate()
 	////移動と当たり判定
 	//MoveAndCollide(player);
 
-	UpdateDamage(player);
+	//
+	PlayerPoisonUpdate();
 
+	UpdateDamage(player);
 
 	if (CheckPlayerDead(player))
 	{
@@ -1813,5 +1818,69 @@ static void DrawCollisionDebug(const Player& player)
 	whiteTexture->Release();
 }
 
+//*****************************************************************************
+// プレイヤの毒状態　
+//*****************************************************************************
+void PlayerPoisonUpdate()
+{
+	Player& player = *g_player;// プレイヤー取得
 
+	float timer;// 変更後タイマー
 
+	
+	if ((player.GetPoisonCount() != 0) && (player.GetPoisonTimar() <= 0.0f))
+	{	// 条件に当てはまる際毒ダメージ処理
+
+		// カウントを１減らす
+		player.SetPoisonCount(player.GetPoisonCount() - 1);
+
+		// ダメージ処理
+		if ((player.GetHp() - player.GetPoisonDamage()) > 0.0f)
+		{
+			PlayerTakeDamage(player.GetPoisonDamage());
+		}
+		
+		// プレイヤーがやられたら
+		if (player.GetHp() <= 0.0f)
+		{
+			PlayerTakeDamage(player.GetPoisonDamage());
+			player.SetPoisonCount(0);
+			player.SetPoisonDamage(0.0f);
+			player.SetPoisonTimer(0.0f);
+
+			return;
+		}
+
+		// 毒の回数が0になった場合
+		if (player.GetPoisonCount() == 0)
+		{
+			player.SetPoisonDamage(0.0f);
+			player.SetPoisonTimer(0.0f);
+			return;
+		}
+
+		// クールタイムを元に
+		player.SetPoisonTimer(POISON_COOLTIME);
+	}
+	else if ((player.GetPoisonCount() == 0) && (player.GetPoisonTimar() <= 0.0f))
+	{	// 毒が終わったら
+
+		player.SetPoisonDamage(0.0f);
+		player.SetPoisonTimer(0.0f);
+	}
+
+	// タイマー減らし
+	if (player.GetPoisonDamage() != 0.0f)
+	{
+		timer = (std::max)(0.0f, player.GetPoisonTimar() - FRAME_TIME);
+
+		if (timer > 0.0f)
+		{
+			player.SetPoisonTimer(timer);
+		}
+		else
+		{
+			player.SetPoisonTimer(0.0f);
+		}
+	}
+}
