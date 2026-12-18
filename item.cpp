@@ -5,6 +5,7 @@
 *    作成者 佐藤  変更日 2026/11/29
 *    更新者 大塚  変更日 2026/12/14
 *	 更新者 佐藤  変更日 2026/12/14
+*	 更新者 菅原  変更日 2026/12/18
 *
 //======================================================================================*/
 
@@ -34,7 +35,8 @@ namespace
 {
 	//optional：値が存在するかもしれないし、しないかもしれない（ぬるぽかどうか判断する）
 	Item* g_item[ITEM_MAX]{};
-	static	ID3D11ShaderResourceView* g_Texture = NULL;
+ static	ID3D11ShaderResourceView* g_Texture = NULL;
+	static ID3D11ShaderResourceView* g_MushroomTexture = NULL;
 
 	ID3D11Device* g_pDevice;
 	ID3D11DeviceContext* g_pContext;
@@ -67,12 +69,17 @@ void ItemInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 	CreateShaderResourceView(pDevice, image.GetImages(), image.GetImageCount(), metadata, &g_Texture);
 	assert(g_Texture);//読み込み失敗時にダイアログを表示
 
+	LoadFromWICFile(L"asset\\texture\\Mushroom.png", WIC_FLAGS_NONE, &metadata, image);
+	CreateShaderResourceView(pDevice, image.GetImages(), image.GetImageCount(), metadata, &g_MushroomTexture);
+	assert(g_MushroomTexture);//読み込み失敗時にダイアログを表示
+
 	// アイテム作成
 	CreateItem(XMFLOAT2{ 3.0f, 1.0f }, GLOWING_ORE);
 	//CreateItem(XMFLOAT2{ 7.0f, 2.5f }, PAN);
 	//CreateItem(XMFLOAT2{ 9.0f, 1.0f }, PAN);
 	CreateItem(XMFLOAT2{ 23.0f, 4.5f }, RINGO);
 	CreateItem(XMFLOAT2{ 50.5f, 0.65f }, RINGO);
+   CreateItem(XMFLOAT2{ 12.0f, 1.0f }, MUSHROOM);
 }
 
 //*****************************************************************************
@@ -93,6 +100,7 @@ void ItemFinalize()
 
 	// テクスチャ解放
 	SAFE_RELEASE(g_Texture);
+   SAFE_RELEASE(g_MushroomTexture);
 }
 
 //*****************************************************************************
@@ -226,10 +234,15 @@ void Item::Draw()
 	case GLOWING_ORE:
 		m_animFrame = 0.5;
 		break;
+   case MUSHROOM:
+		m_animFrame = 0;
+		break;
 	}
 
 	// アイテム描画
-	g_pContext->PSSetShaderResources(0, 1, &g_Texture);//g_Textureを使うように設定する
+    ID3D11ShaderResourceView* itemTexture =
+		GetType() == MUSHROOM ? g_MushroomTexture : g_Texture;
+	g_pContext->PSSetShaderResources(0, 1, &itemTexture);//使用するテクスチャを設定
 
 	DrawSpriteEx(GetPos(), enemyScale, GetColor(), m_animFrame, 4, 4);
 }

@@ -29,6 +29,7 @@ enum ITEM_TYPE {
 	KAGI,					// タイプ	カラス
 	PAN,					// タイプ	パン
 	GLOWING_ORE,			// タイプ	光る鉱石
+	MUSHROOM,				// タイプ	キノコ
 
 	ITEM_TYPE_MAX			// タイプ	最大（for用）
 };
