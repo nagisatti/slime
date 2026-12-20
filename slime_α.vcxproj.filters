@@ -164,6 +164,9 @@
     <ClCompile Include="chibiUI.cpp">
       <Filter>Game\Object</Filter>
     </ClCompile>
+    <ClCompile Include="switch.cpp">
+      <Filter>Game\Object</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="camera.h">
@@ -271,7 +274,7 @@
       <Filter>Game\Player</Filter>
     </ClInclude>
     <ClInclude Include="poison.h">
-    </ClInclude>  
+    </ClInclude>
     <ClInclude Include="bat.h">
       <Filter>Game\Enemy</Filter>
     </ClInclude>
@@ -279,6 +282,9 @@
       <Filter>Game\Object</Filter>
     </ClInclude>
     <ClInclude Include="chibiUI.h">
+      <Filter>Game\Object</Filter>
+    </ClInclude>
+    <ClInclude Include="switch.h">
       <Filter>Game\Object</Filter>
     </ClInclude>
   </ItemGroup>

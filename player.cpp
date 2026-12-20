@@ -3,7 +3,7 @@
 *    プレイヤーの動きや状態を書いてる
 *
 *    作成者 大塚  変更日 2026/12/14
-*    更新者 三代川  変更日 2026/12/14
+*    更新者 三代川  変更日 2026/12/20
 *    更新者 アキ  変更日 2026/12/03
 *	 更新者 佐藤  変更日 2026/12/16
 *	 更新者 菅原  変更日 2026/12/18
@@ -28,6 +28,7 @@
 #include "map.h"
 #include "item.h"
 #include "waterGauge.h"
+#include "switch.h"
 
 //確認用
 #include "shader.h"
@@ -1348,6 +1349,23 @@ static void MoveAndCollide(Player& player)
 		velocity.x = 0.0f;
 	}
 
+	//スイッチの横の当たり判定（横から押し込めないようにする）
+	if (SwitchHitTest(pos, sizeForX, hitPos, hitSize))
+	{
+		//右に移動している
+		if (velocity.x > 0.0f)
+		{
+			pos.x = hitPos.x - hitSize.x / 2 - size.x / 2;
+		}
+		//左に移動している
+		else if (velocity.x < 0.0f)
+		{
+			pos.x = hitPos.x + hitSize.x / 2 + size.x / 2;
+		}
+
+		velocity.x = 0.0f;
+	}
+
 	pos.y += velocity.y * FRAME_TIME;
 
 	bool isLanded = false;//地面と接しているか
@@ -1371,6 +1389,24 @@ static void MoveAndCollide(Player& player)
 
 	//伸びているからだの着地当たり判定
 	if (HitTestBody(pos, size, hitPos, hitSize))
+	{
+		//着地した
+		if (velocity.y < 0.0f)
+		{
+			pos.y = hitPos.y + hitSize.y / 2 + size.y / 2;
+			isLanded = true;
+		}
+		//天井
+		else if (velocity.y > 0.0f)
+		{
+			pos.y = hitPos.y - hitSize.y / 2 - size.y / 2;
+		}
+
+		velocity.y = 0.0f;
+	}
+
+	//スイッチの着地当たり判定
+	if (SwitchHitTest(pos, size, hitPos, hitSize))
 	{
 		//着地した
 		if (velocity.y < 0.0f)
