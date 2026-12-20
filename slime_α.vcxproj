@@ -165,6 +165,7 @@
     <ClCompile Include="Result.cpp" />
     <ClCompile Include="shader.cpp" />
     <ClCompile Include="sprite.cpp" />
+    <ClCompile Include="switch.cpp" />
     <ClCompile Include="Title.cpp" />
     <ClCompile Include="waterGauge.cpp" />
   </ItemGroup>
@@ -205,6 +206,7 @@
     <ClInclude Include="Result.h" />
     <ClInclude Include="shader.h" />
     <ClInclude Include="sprite.h" />
+    <ClInclude Include="switch.h" />
     <ClInclude Include="Title.h" />
     <ClInclude Include="waterGauge.h" />
   </ItemGroup>

@@ -19,6 +19,7 @@
 #include "mapEditor.h"
 #include "chibi.h"
 #include "chibiUI.h"
+#include "switch.h"
 
 static LIGHTOBJECT GlobalLight;
 
@@ -32,6 +33,7 @@ void Game_Initialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 	MapInitialize(pDevice, pContext);
 	PlayerInitialize(pDevice, pContext);
 	EnemyInitialize(pDevice, pContext);
+	SwitchInitialize(pDevice, pContext);
 	ChibiInitialize(pDevice, pContext);
 	ChibiUIInitialize(pDevice, pContext);
 	ItemInitialize(pDevice, pContext);
@@ -66,6 +68,7 @@ void Game_Finalize()
 {
 	ItemFinalize();
 	EnemyFinalize();
+	SwitchFinalize();
 	PlayerFinalize();
 	MapFinalize();
 	ChibiFinalize();
@@ -98,6 +101,7 @@ void Game_Update()
 	ChibiUIUpdate();
 	// �v���C���[��ǂ�������J����(�v���C���[�̍X�V���I������u��v�ɌĂ�)
 	EnemyUpdate();
+	SwitchUpdate();
 	LightingUpdate();
 }
 
@@ -116,6 +120,7 @@ void Game_Draw()
 	ChibiDraw();
 	ItemDraw();
 	EnemyDraw();
+	SwitchDraw();
 	PlayerDraw();          //プレイヤーを一番手前にする（敵に隠れないようにするのであれば）
 	LightingDraw();
 	ChibiUIDraw();
