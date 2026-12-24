@@ -22,6 +22,7 @@
 #include "mapEditor.h"
 #include "breakCeiling.h"
 #include "movingRock.h"
+#include "fallingFloor.h"
 #include "poison.h"
 
 
@@ -64,6 +65,7 @@ void MapInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 	}
 
 	MapRebuild();
+	FallingFloorInitialize();
 
 	// 崩れる天井の初期化
 	BreakCeilingInitialize();
@@ -86,6 +88,7 @@ void MapFinalize()
 
 	// 動く岩の終了処理
 	MovingRockFinalize();
+	FallingFloorFinalize();
 
 	if (g_Texture != NULL)
 	{
@@ -108,6 +111,7 @@ void MapUpdate()
 	{
 		BreakCeilingUpdate();
 		MovingRockUpdate();
+     FallingFloorUpdate();
 		PoisonUpdate();
 	}
 	
@@ -174,6 +178,7 @@ void MapDraw()
 
 	// 動く岩の描画
 	MovingRockDraw(g_Texture);
+	FallingFloorDraw(g_Texture);
 
 	// エディタモードの描画
 	MapEditorDraw(g_Texture);
@@ -262,6 +267,12 @@ bool MapCheckCollision(const XMFLOAT2& pos, const XMFLOAT2& size, XMFLOAT2& hitP
 	if (MovingRockCheckCollision(pos, size, hitPos, hitSize))
 	{
 		hitTileID = 0;
+		return true;
+	}
+
+	if (FallingFloorCheckCollision(pos, size, hitPos, hitSize))
+	{
+		hitTileID = FALLING_FLOOR;
 		return true;
 	}
 
@@ -373,8 +384,6 @@ bool LoadMapCSV(const char* filename)
 
 void MapRebuild()
 {
-	Tile.clear();
-
 	startPos={ -(TILE_SIZE / 2.0f) * 10, (TILE_SIZE / 2.0f) * 5.0f };
 
 	Tile.reserve(MapWidth * MapHeight);
@@ -385,7 +394,7 @@ void MapRebuild()
 		{
 			int tileID = MapChip[y][x];
 
-			if (tileID <= 0)
+            if (tileID <= 0 || tileID == FALLING_FLOOR)
 			{
 				continue;
 			}

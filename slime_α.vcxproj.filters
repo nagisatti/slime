@@ -167,6 +167,9 @@
     <ClCompile Include="switch.cpp">
       <Filter>Game\Object</Filter>
     </ClCompile>
+    <ClCompile Include="fallingFloor.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="camera.h">
@@ -286,6 +289,9 @@
     </ClInclude>
     <ClInclude Include="switch.h">
       <Filter>Game\Object</Filter>
+    </ClInclude>
+    <ClInclude Include="fallingFloor.h">
+      <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

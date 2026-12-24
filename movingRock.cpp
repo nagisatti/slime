@@ -49,6 +49,26 @@ void MovingRockInitalize()
 	movingRocks.push_back({MapToWorld(4, 2),XMFLOAT2{ TILE_SIZE, TILE_SIZE }});
 }
 
+bool MovingRockIsOnTopOf(const XMFLOAT2& pos, const XMFLOAT2& size)
+{
+	for (const MOVING_ROCK& rock : movingRocks)
+	{
+		XMFLOAT2 collisionPos{};
+		XMFLOAT2 collisionSize{};
+		GetMovingRockCollisionBox(rock, collisionPos, collisionSize);
+
+		const float floorTop = pos.y + size.y * 0.5f;
+		const float rockBottom = collisionPos.y - collisionSize.y * 0.5f;
+		if (rockBottom >= floorTop - 0.1f && rockBottom <= floorTop + 0.1f &&
+			std::abs(collisionPos.x - pos.x) < (collisionSize.x + size.x) * 0.5f)
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
+
 //*****************************************************************************
 // “®‚­Šâ‚ÌI—¹ˆ—
 //*****************************************************************************

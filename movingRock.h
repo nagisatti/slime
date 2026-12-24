@@ -37,6 +37,7 @@ void MovingRockUpdate();
 void MovingRockDraw(ID3D11ShaderResourceView* texture);
 
 bool MovingRockCheckCollision(const XMFLOAT2& pos,const XMFLOAT2& size,XMFLOAT2& hitPos,XMFLOAT2& hitSize);
+bool MovingRockIsOnTopOf(const XMFLOAT2& pos, const XMFLOAT2& size);
 
 #endif // !MOVINGROCK_H
 
