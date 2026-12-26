@@ -156,18 +156,6 @@ void Item::Update()
 
 			PlayerCollectItem(static_cast<int>(itemType));
 
-			//if (player->GetWater() != player->GetMaxWater())
-			//{
-			//	if ((player->GetWater() + 20.0f) < player->GetMaxWater())
-			//	{
-			//		player->SetWater(player->GetWater() + 20.0f);// 水分値増加
-			//	}
-			//	else
-			//	{
-			//		player->SetWater(player->GetMaxWater());
-			//	}
-			//}
-
 			SetContactTrigger(true);
 
 			if (itemType != PAN)				// 仮　タイプがパンでないなら

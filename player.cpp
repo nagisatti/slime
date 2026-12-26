@@ -2,7 +2,7 @@
 *  ・player.cpp
 *    プレイヤーの動きや状態を書いてる
 *
-*    作成者 大塚  変更日 2026/12/14
+*    作成者 大塚  変更日 2026/12/26
 *    更新者 三代川  変更日 2026/12/20
 *    更新者 アキ  変更日 2026/12/03
 *	 更新者 佐藤  変更日 2026/12/16
@@ -36,6 +36,7 @@
 //*****************************************************************************
 // 定数
 //*****************************************************************************
+#pragma region 定数
 static constexpr int BUTTON_A{ 0 };// 切り離しボタン
 static constexpr int BUTTON_B{ 1 };//ジャンプボタン
 static constexpr int BUTTON_X{ 2 };//変身解除ボタン
@@ -81,6 +82,8 @@ static constexpr float POISON_COOLTIME{ 3.0f };// 毒のクールタイム
 static constexpr int POISON_COUNT{ 5 };
 static constexpr float POISON_DAMAGE{ 5.0f };
 
+#pragma endregion
+
 struct Trail
 {
 	bool used;//使っているか
@@ -115,8 +118,7 @@ namespace
 	std::optional<Player> g_player;
 	std::vector<DetachedBody> detachedBody;
 
-	// 変形中の経過時間
-	float g_transformTimer = 0.0f; 
+	int g_transformTarget = -1;
 }
 
 //プレイヤー専用のテクスチャ
@@ -192,8 +194,6 @@ void PlayerInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 {
 	g_pDevice = pDevice;
 	g_pContext = pContext;
-
-	g_transformTimer = 0.0f;
 
 	//emplace：凄い便利になった「new」みたいな感じ
 	g_player.emplace(XMFLOAT2{ 0.0f, 2.0f }, 10.0f);
@@ -305,7 +305,6 @@ void PlayerFinalize()
 //*****************************************************************************
 // プレイヤの変形処理
 //*****************************************************************************
-// TRANSFORM_TIMEをいじれば変形時間を短くできる
 void PlayerTransform(int itemType)
 {
 	// ガード処理
@@ -314,22 +313,17 @@ void PlayerTransform(int itemType)
 	switch (itemType)
 	{
 	case RINGO:
-		g_player->SetForm(6);
+		g_transformTarget = 6;
 		break;
 	case KAGI:
-		g_player->SetForm(7);
+		g_transformTarget = 7;
 		break;
 	case PAN:
-		g_player->SetForm(8);
+		g_transformTarget = 8;
 		break;
 	default:
-		// 対象外ならタイマーも更新しない
 		return;
 	}
-
-	// タイマーリセット
-	g_transformTimer = TRANSFORM_TIME;
-
 }
 
 //*****************************************************************************
@@ -337,7 +331,6 @@ void PlayerTransform(int itemType)
 //*****************************************************************************
 void PlayerClearTransform()
 {
-	g_transformTimer = 0.0f;
 
 	WaterGaugeFinalize();
 
@@ -362,27 +355,21 @@ void PlayerUpdate()
 	Player& player = *g_player;
 	PlayerPoisonUpdate();
 
-	if (g_transformTimer > 0.0f)
-	{
-		// タイマー更新　更新上限はヘッダで指定
-		g_transformTimer =(std::max)(0.0f, g_transformTimer - FRAME_TIME);
+	// ボタン保存
+	const bool transformButtonPressed =	GamepadIsPressed(BUTTON_X) || Keyboard_IsKeyDownTrigger(KK_Q);
 
-		if (g_transformTimer <= 0.0f)
-		{
+	// 変身判定
+	if (transformButtonPressed)
+	{
+		if (player.GetForm() != -1)
+		{// 変身
 			PlayerClearTransform();
 		}
-	}
-
-	TransformCollectedItem(player);
-
-	// 変身解除用の仮入力。後から任意の入力へ変更しやすいようにする。
-    if (GamepadIsPressed(BUTTON_X))
-	{
-		PlayerClearTransform();
-	}
-	else if (Keyboard_IsKeyDownTrigger(KK_Q))
-	{
-		PlayerClearTransform();
+		else if (g_transformTarget != -1)
+		{// 変身解除
+			player.SetForm(g_transformTarget);
+			g_transformTarget = -1;
+		}
 	}
 
 	for (DetachedBody& body : detachedBody)
@@ -1448,23 +1435,6 @@ static void MoveAndCollide(Player& player)
 
 }
 
-//*****************************************************************************
-// 地面と当たっているか調べる
-//*****************************************************************************
-//static bool HitTestField(const XMFLOAT2& pos, const XMFLOAT2& size, XMFLOAT2& hitPos, XMFLOAT2& hitSize)
-//{
-//	for (const TestBlock& block : TEST_BLOCKS)
-//	{
-//		if (CheckBoxCollider(pos, block.pos, size, block.size))
-//		{
-//			hitPos = block.pos;
-//			hitSize = block.size;
-//			return true;
-//		}
-//	}
-//	return false;
-//}
-
 static bool MapCollision(const XMFLOAT2& pos, const XMFLOAT2& size, XMFLOAT2& hitPos, XMFLOAT2& hitSize, int& hitTileID)
 {
 	return MapCheckCollision(pos, size, hitPos, hitSize, hitTileID);
@@ -1581,23 +1551,6 @@ static bool HitEnemy(const XMFLOAT2& pos, const XMFLOAT2& size)
 static void UpdateDamage(Player& player)
 {
 	g_invincibleTimer =	(std::max)(0.0f, g_invincibleTimer - FRAME_TIME);
-
-	//無敵の時
-	//if (g_invincibleTimer > 0.0f)
-	//{
-	//	//残り時間を減らす
-	//	g_invincibleTimer = (std::max)(0.0f, g_invincibleTimer - FRAME_TIME);
-
-	//	return;
-	//}
-
-	////無敵ではない時
-	//if (HitEnemy(player.GetPos(), player.GetSize()))
-	//{
-	//	//ダメージ処理
-
-	//	g_invincibleTimer = INVINCIBLE_TIME;
-	//}
 }
 
 //*****************************************************************************
