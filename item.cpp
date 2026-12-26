@@ -3,7 +3,7 @@
 *    アイテムの種類別の動き・状態。
 *
 *    作成者 佐藤  変更日 2026/11/29
-*    更新者 なし  変更日 2026/00/00
+*    更新者 三代川  変更日 2026/12/26
 *
 *
 //======================================================================================*/
@@ -43,11 +43,14 @@ namespace
 // 関数初期化
 //*****************************************************************************
 void UseDeleteItem();
+static float GetWaterRecovery(ITEM_TYPE type);
 
 //*****************************************************************************
 // 定数
 //*****************************************************************************
-static constexpr float COLLISION_MARGIN{ 0.01f };//横の当たり判定の時だけ、高さを少し小さくする量
+//static constexpr float COLLISION_MARGIN{ 0.01f };//横の当たり判定の時だけ、高さを少し小さくする量
+//↑↑↑未使用↑↑↑
+
 
 //*****************************************************************************
 // アイテム初期化
@@ -108,6 +111,7 @@ void ItemUpdate()
 		}
 	}
 
+	//↓↓↓デバッグ用？↓↓↓
 	if (Keyboard_IsKeyDownTrigger(KK_E))
 	{
 		DeleteItem(0);
@@ -142,24 +146,33 @@ void Item::Update()
 		{
 			SetColor(XMFLOAT4{ 0.0f, 0.0f, 1.0f, 1.0f });
 
-			if (player->GetWater() != player->GetMaxWater())
+			//水分量が最大でない時
+			if (player->GetWater() < player->GetMaxWater())
 			{
-				if ((player->GetWater() + 20.0f) < player->GetMaxWater())
+				//水分回復量を受け取る
+				float recovery = GetWaterRecovery(itemType);
+
+				//回復した後の水分量を計算
+				float newWater = player->GetWater() + recovery;
+
+				//計算結果が最大を越えて超えていた場合
+				if (newWater > player->GetMaxWater())
 				{
-					player->SetWater(player->GetWater() + 20.0f);// 水分値増加
-					player->SetPos(XMFLOAT2{ player->GetPos().x, player->GetPos().y + 0.05f });// プレイヤー位置ずらし
+					//最大値に戻す
+					newWater = player->GetMaxWater();
 				}
-				else
-				{
-					player->SetWater(player->GetMaxWater());
-					player->SetPos(XMFLOAT2{ player->GetPos().x, player->GetPos().y + 0.05f });
-				}
+
+				player->SetWater(newWater);// 水分値増加
+				player->SetPos(XMFLOAT2{ player->GetPos().x, player->GetPos().y + 0.05f });// プレイヤー位置ずらし
 			}
 
 			SetContactTrigger(true);
 
-
 			if (itemType == RINGO)				// 仮　タイプがリンゴなら
+			{
+				SetDelete(true);// 自分に消去の予約
+			}
+			if (itemType == KINOMI)				// 仮　タイプが木の実なら
 			{
 				SetDelete(true);// 自分に消去の予約
 			}
@@ -214,6 +227,9 @@ void Item::Draw()
 		break;
 	case PAN:
 		m_animFrame = 2;
+		break;
+	case KINOMI:
+		//m_animFrame = 0;//<<==テクスチャがないためコメントアウト
 		break;
 	}
 
@@ -297,5 +313,24 @@ void UseDeleteItem()
 				DeleteItem(i);
 			}
 		}
+	}
+}
+
+//*****************************************************************************
+// アイテムの種類から、水分の回復量を調べる関数
+// 引数　：type（アイテムの種類）
+// 戻り値：回復する水分量
+//*****************************************************************************
+static float GetWaterRecovery(ITEM_TYPE type)
+{
+	//種類に合った定数を返す（定数の中身は item.h にある）
+	switch (type)
+	{
+	case RINGO:		//リンゴ
+		return RINGO_WATER_RECOVERY;
+	case KINOMI:	//木の実
+		return KINOMI_WATER_RECOVERY;
+	default:		//想定外の種類は回復しない
+		return 0.0f;
 	}
 }
