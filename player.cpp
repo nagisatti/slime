@@ -170,7 +170,6 @@ static void UpdateStretchTip(Player& player, const XMFLOAT2& direction);
 static float LimitStretchLength(Player& player, float nextLength);
 static void DrawStretchBody(const XMFLOAT2& start,const XMFLOAT2& tip,const XMFLOAT2& size);
 static void TransformCollectedItem(const Player& player);
-
 static void DrawCollisionDebug(const Player& player);
 
 //--------------------跡の関数--------------------
@@ -584,9 +583,9 @@ void PlayerDraw()
 		}
 	}
 
-	DrawCollisionDebug(player);
-	
 	// 水分ゲージの描画
+    DrawCollisionDebug(player);
+
 	WaterGaugeDraw(player.GetWater(), player.GetMaxWater());
 	// ゲージの描画で変更したテクスチャを元に戻す
 	auto* context = Direct3D_GetDeviceContext();

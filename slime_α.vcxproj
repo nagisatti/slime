@@ -146,6 +146,7 @@
     <ClCompile Include="dog.cpp" />
     <ClCompile Include="enemy.cpp" />
     <ClCompile Include="fade.cpp" />
+    <ClCompile Include="fallingFloor.cpp" />
     <ClCompile Include="FIeld.cpp" />
     <ClCompile Include="Game.cpp" />
     <ClCompile Include="GameOver.cpp" />
@@ -188,6 +189,7 @@
     <ClInclude Include="dog.h" />
     <ClInclude Include="enemy.h" />
     <ClInclude Include="fade.h" />
+    <ClInclude Include="fallingFloor.h" />
     <ClInclude Include="FIeld.h" />
     <ClInclude Include="Game.h" />
     <ClInclude Include="GameOver.h" />
