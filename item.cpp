@@ -1,17 +1,20 @@
 /*======================================================================================//
-*  Eitem.cpp
-*    ƒAƒCƒeƒ€‚Ìí—Ş•Ê‚Ì“®‚«Eó‘ÔB
+*  ãƒ»item.cpp
+*    ã‚¢ã‚¤ãƒ†ãƒ ã®ç¨®é¡åˆ¥ã®å‹•ããƒ»çŠ¶æ…‹ã€‚
 *
-*    ì¬Ò ²“¡  •ÏX“ú 2026/11/29
-*    XVÒ O‘ãì  •ÏX“ú 2026/12/26
+*    ä½œæˆè€… ä½è—¤  å¤‰æ›´æ—¥ 2026/11/29
+*    æ›´æ–°è€… ä¸‰ä»£å·  å¤‰æ›´æ—¥ 2026/12/26
 *
+*    æ›´æ–°è€… å¤§å¡š  å¤‰æ›´æ—¥ 2026/12/14
+*	 æ›´æ–°è€… ä½è—¤  å¤‰æ›´æ—¥ 2026/12/14
+*	 æ›´æ–°è€… è…åŸ  å¤‰æ›´æ—¥ 2026/12/18
 *
 //======================================================================================*/
 
-//‚Ù‚ÚƒvƒŒƒCƒ„[‚©‚ç‚ÌƒRƒs[i‘S‘Ì“I‚ÉŒã‚Ù‚Ç•ÏX‚·‚é‰Â”\«‘åj
+//ã»ã¼ãƒ—ãƒ¬ã‚¤ãƒ¤ãƒ¼ã‹ã‚‰ã®ã‚³ãƒ”ãƒ¼ï¼ˆå…¨ä½“çš„ã«å¾Œã»ã©å¤‰æ›´ã™ã‚‹å¯èƒ½æ€§å¤§ï¼‰
 
 //*****************************************************************************
-// ƒCƒ“ƒNƒ‹[ƒhƒtƒ@ƒCƒ‹
+// ã‚¤ãƒ³ã‚¯ãƒ«ãƒ¼ãƒ‰ãƒ•ã‚¡ã‚¤ãƒ«
 //*****************************************************************************
 #include "item.h"
 #include <optional>
@@ -21,68 +24,75 @@
 #include "collision.h"
 
 #include "player.h"
+#include "lighting.h"
 
-//Šm”F—p
+//ç¢ºèªç”¨
 #include "shader.h"
 
 
 //*****************************************************************************
-// ƒOƒ[ƒoƒ‹•Ï”
+// ã‚°ãƒ­ãƒ¼ãƒãƒ«å¤‰æ•°
 //*****************************************************************************
 namespace
 {
-	//optionalF’l‚ª‘¶İ‚·‚é‚©‚à‚µ‚ê‚È‚¢‚µA‚µ‚È‚¢‚©‚à‚µ‚ê‚È‚¢i‚Ê‚é‚Û‚©‚Ç‚¤‚©”»’f‚·‚éj
+	//optionalï¼šå€¤ãŒå­˜åœ¨ã™ã‚‹ã‹ã‚‚ã—ã‚Œãªã„ã—ã€ã—ãªã„ã‹ã‚‚ã—ã‚Œãªã„ï¼ˆã¬ã‚‹ã½ã‹ã©ã†ã‹åˆ¤æ–­ã™ã‚‹ï¼‰
 	Item* g_item[ITEM_MAX]{};
-	static	ID3D11ShaderResourceView* g_Texture = NULL;
+ static	ID3D11ShaderResourceView* g_Texture = NULL;
+	static ID3D11ShaderResourceView* g_MushroomTexture = NULL;
 
 	ID3D11Device* g_pDevice;
 	ID3D11DeviceContext* g_pContext;
 }
 
 //*****************************************************************************
-// ŠÖ”‰Šú‰»
+// é–¢æ•°åˆæœŸåŒ–
 //*****************************************************************************
 void UseDeleteItem();
 static float GetWaterRecovery(ITEM_TYPE type);
 
 //*****************************************************************************
-// ’è”
+// å®šæ•°
 //*****************************************************************************
-//static constexpr float COLLISION_MARGIN{ 0.01f };//‰¡‚Ì“–‚½‚è”»’è‚Ì‚¾‚¯A‚‚³‚ğ­‚µ¬‚³‚­‚·‚é—Ê
-//ªªª–¢g—pªªª
+//static constexpr float COLLISION_MARGIN{ 0.01f };//æ¨ªã®å½“ãŸã‚Šåˆ¤å®šã®æ™‚ã ã‘ã€é«˜ã•ã‚’å°‘ã—å°ã•ãã™ã‚‹é‡
+//â†‘â†‘â†‘æœªä½¿ç”¨â†‘â†‘â†‘
 
 
 //*****************************************************************************
-// ƒAƒCƒeƒ€‰Šú‰»
+// ã‚¢ã‚¤ãƒ†ãƒ åˆæœŸåŒ–
 //*****************************************************************************
 void ItemInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 {
-	// ƒAƒCƒeƒ€‹¤’ÊƒŠƒ\[ƒX‰Šú‰»
+	// ã‚¢ã‚¤ãƒ†ãƒ å…±é€šãƒªã‚½ãƒ¼ã‚¹åˆæœŸåŒ–
 
 	g_pDevice = pDevice;
 	g_pContext = pContext;
 
-	// ƒeƒNƒXƒ`ƒƒ“Ç‚İ‚İ
+	// ãƒ†ã‚¯ã‚¹ãƒãƒ£èª­ã¿è¾¼ã¿
 	TexMetadata		metadata;
 	ScratchImage	image;
 	LoadFromWICFile(L"asset\\texture\\item.png", WIC_FLAGS_NONE, &metadata, image);
 	CreateShaderResourceView(pDevice, image.GetImages(), image.GetImageCount(), metadata, &g_Texture);
-	assert(g_Texture);//“Ç‚İ‚İ¸”s‚Éƒ_ƒCƒAƒƒO‚ğ•\¦
+	assert(g_Texture);//èª­ã¿è¾¼ã¿å¤±æ•—æ™‚ã«ãƒ€ã‚¤ã‚¢ãƒ­ã‚°ã‚’è¡¨ç¤º
 
-	// ƒAƒCƒeƒ€ì¬
-	//CreateItem(XMFLOAT2{ 5.0f, 1.0f }, RINGO);
+	LoadFromWICFile(L"asset\\texture\\Mushroom.png", WIC_FLAGS_NONE, &metadata, image);
+	CreateShaderResourceView(pDevice, image.GetImages(), image.GetImageCount(), metadata, &g_MushroomTexture);
+	assert(g_MushroomTexture);//èª­ã¿è¾¼ã¿å¤±æ•—æ™‚ã«ãƒ€ã‚¤ã‚¢ãƒ­ã‚°ã‚’è¡¨ç¤º
+
+	// ã‚¢ã‚¤ãƒ†ãƒ ä½œæˆ
+	CreateItem(XMFLOAT2{ 3.0f, 1.0f }, GLOWING_ORE);
 	//CreateItem(XMFLOAT2{ 7.0f, 2.5f }, PAN);
 	//CreateItem(XMFLOAT2{ 9.0f, 1.0f }, PAN);
 	CreateItem(XMFLOAT2{ 23.0f, 4.5f }, RINGO);
 	CreateItem(XMFLOAT2{ 50.5f, 0.65f }, RINGO);
+   CreateItem(XMFLOAT2{ 12.0f, 1.0f }, MUSHROOM);
 }
 
 //*****************************************************************************
-// ƒAƒCƒeƒ€I—¹ˆ—
+// ã‚¢ã‚¤ãƒ†ãƒ çµ‚äº†å‡¦ç†
 //*****************************************************************************
 void ItemFinalize()
 {
-	// Item‹¤’ÊƒŠƒ\[ƒX‰ğ•ú
+	// Itemå…±é€šãƒªã‚½ãƒ¼ã‚¹è§£æ”¾
 
 	for (int i = 0; i < ITEM_MAX; i++)
 	{
@@ -93,14 +103,15 @@ void ItemFinalize()
 		}
 	}
 
-	// ƒeƒNƒXƒ`ƒƒ‰ğ•ú
+	// ãƒ†ã‚¯ã‚¹ãƒãƒ£è§£æ”¾
 	SAFE_RELEASE(g_Texture);
+   SAFE_RELEASE(g_MushroomTexture);
 }
 
 //*****************************************************************************
-// ƒAƒCƒeƒ€XV
+// ã‚¢ã‚¤ãƒ†ãƒ æ›´æ–°
 //*****************************************************************************
-//=====ƒAƒCƒeƒ€‘S‘Ì‚ÌXV=====
+//=====ã‚¢ã‚¤ãƒ†ãƒ å…¨ä½“ã®æ›´æ–°=====
 void ItemUpdate()
 {
 	for (int i = 0; i < ITEM_MAX; i++)
@@ -111,16 +122,16 @@ void ItemUpdate()
 		}
 	}
 
-	//«««ƒfƒoƒbƒO—pH«««
+	//â†“â†“â†“ãƒ‡ãƒãƒƒã‚°ç”¨ï¼Ÿâ†“â†“â†“
 	if (Keyboard_IsKeyDownTrigger(KK_E))
 	{
 		DeleteItem(0);
 	}
 
-	UseDeleteItem();// g—p‚¸‚İƒAƒCƒeƒ€‚ÌÁ‹
+	UseDeleteItem();// ä½¿ç”¨ãšã¿ã‚¢ã‚¤ãƒ†ãƒ ã®æ¶ˆå»
 }
 
-//=====‚P‘Ì‚²‚Æ‚Ég—p‚µ‚Ä‚¢‚é‚©Šm”FŒãXV=====
+//=====ï¼‘ä½“ã”ã¨ã«ä½¿ç”¨ã—ã¦ã„ã‚‹ã‹ç¢ºèªå¾Œæ›´æ–°=====
 void Item::Update()
 {
 	ITEM_TYPE itemType = GetType();
@@ -131,50 +142,65 @@ void Item::Update()
 	bool contactTrigger = GetContactTrigger();
 
 	Player* player = GetPlayer();
+	// ã‚¬ãƒ¼ãƒ‰å‡¦ç†
+	if (!player) return;
 
-	// “–‚½‚è”»’è
-	if ((itemPosition.x - (itemScale.x / 2) < (player->GetPos().x + (player->GetScale().x / 2))) &&
-		(itemPosition.x + (itemScale.x / 2) > (player->GetPos().x - (player->GetScale().x / 2))) &&
-		(itemPosition.y - (itemScale.y / 2) < (player->GetPos().y + (player->GetScale().y / 2))) &&
-		(itemPosition.y + (itemScale.y / 2) > (player->GetPos().y - (player->GetScale().y / 2))))
+	// å½“ãŸã‚Šåˆ¤å®š
+	if (CheckBoxCollider(
+		itemPosition,
+		player->GetPos(),
+		itemScale,
+		player->GetSize()))
 	{
 		
-		SetColor(XMFLOAT4{ 1.0f, 0.5f, 0.0f, 1.0f });// G‚ê‘±‚¯‚Ä‚¢‚éŒÀ‚èÀs
+		SetColor(XMFLOAT4{ 1.0f, 0.5f, 0.0f, 1.0f });// è§¦ã‚Œç¶šã‘ã¦ã„ã‚‹é™ã‚Šå®Ÿè¡Œ
 		
 
-		if (contactTrigger == false) // ÚG‚µ‚½‚Æ‚«‚P‰ñ
+		if (!contactTrigger) // æ¥è§¦ã—ãŸã¨ãï¼‘å›
 		{
 			SetColor(XMFLOAT4{ 0.0f, 0.0f, 1.0f, 1.0f });
 
-			//…•ª—Ê‚ªÅ‘å‚Å‚È‚¢
+			//æ°´åˆ†é‡ãŒæœ€å¤§ã§ãªã„æ™‚
 			if (player->GetWater() < player->GetMaxWater())
 			{
-				//…•ª‰ñ•œ—Ê‚ğó‚¯æ‚é
+				//æ°´åˆ†å›å¾©é‡ã‚’å—ã‘å–ã‚‹
 				float recovery = GetWaterRecovery(itemType);
 
-				//‰ñ•œ‚µ‚½Œã‚Ì…•ª—Ê‚ğŒvZ
+				//å›å¾©ã—ãŸå¾Œã®æ°´åˆ†é‡ã‚’è¨ˆç®—
 				float newWater = player->GetWater() + recovery;
 
-				//ŒvZŒ‹‰Ê‚ªÅ‘å‚ğ‰z‚¦‚Ä’´‚¦‚Ä‚¢‚½ê‡
+				//è¨ˆç®—çµæœãŒæœ€å¤§ã‚’è¶Šãˆã¦è¶…ãˆã¦ã„ãŸå ´åˆ
 				if (newWater > player->GetMaxWater())
 				{
-					//Å‘å’l‚É–ß‚·
+					//æœ€å¤§å€¤ã«æˆ»ã™
 					newWater = player->GetMaxWater();
 				}
 
-				player->SetWater(newWater);// …•ª’l‘‰Á
-				player->SetPos(XMFLOAT2{ player->GetPos().x, player->GetPos().y + 0.05f });// ƒvƒŒƒCƒ„[ˆÊ’u‚¸‚ç‚µ
+				player->SetWater(newWater);// æ°´åˆ†å€¤å¢—åŠ 
+				player->SetPos(XMFLOAT2{ player->GetPos().x, player->GetPos().y + 0.05f });// ãƒ—ãƒ¬ã‚¤ãƒ¤ãƒ¼ä½ç½®ãšã‚‰ã—
 			}
 
 			SetContactTrigger(true);
 
-			if (itemType == RINGO)				// ‰¼@ƒ^ƒCƒv‚ªƒŠƒ“ƒS‚È‚ç
+			if (itemType == RINGO)				// ä»®ã€€ã‚¿ã‚¤ãƒ—ãŒãƒªãƒ³ã‚´ãªã‚‰
 			{
-				SetDelete(true);// ©•ª‚ÉÁ‹‚Ì—\–ñ
+				SetDelete(true);// è‡ªåˆ†ã«æ¶ˆå»ã®äºˆç´„
 			}
-			if (itemType == KINOMI)				// ‰¼@ƒ^ƒCƒv‚ª–Ø‚ÌÀ‚È‚ç
+			if (itemType == KINOMI)				// ä»®ã€€ã‚¿ã‚¤ãƒ—ãŒæœ¨ã®å®Ÿãªã‚‰
 			{
-				SetDelete(true);// ©•ª‚ÉÁ‹‚Ì—\–ñ
+				SetDelete(true);// è‡ªåˆ†ã«æ¶ˆå»ã®äºˆç´„
+			PlayerCollectItem(static_cast<int>(itemType));
+
+			SetContactTrigger(true);
+
+			if (itemType != PAN)				// ä»®ã€€ã‚¿ã‚¤ãƒ—ãŒãƒ‘ãƒ³ã§ãªã„ãªã‚‰
+			{
+				SetDelete(true);// è‡ªåˆ†ã«æ¶ˆå»ã®äºˆç´„
+			}
+
+			if (itemType == GLOWING_ORE)
+			{
+				SetLightPower(2.0f, 600);
 			}
 		}
 	}
@@ -191,9 +217,9 @@ void Item::Update()
 }
 
 //*****************************************************************************
-// ƒAƒCƒeƒ€•`‰æ
+// ã‚¢ã‚¤ãƒ†ãƒ æç”»
 //*****************************************************************************
-//=====‘S‘Ì‚Ì•`‰æ=====
+//=====å…¨ä½“ã®æç”»=====
 void ItemDraw()
 {
 	for (int i = 0; i < ITEM_MAX; i++)
@@ -205,7 +231,7 @@ void ItemDraw()
 	}
 }
 
-//=====‚P‘Ì‚²‚Æ‚Ég—p‚µ‚Ä‚¢‚é‚©Šm”FŒã•`‰æ=====
+//=====ï¼‘ä½“ã”ã¨ã«ä½¿ç”¨ã—ã¦ã„ã‚‹ã‹ç¢ºèªå¾Œæç”»=====
 void Item::Draw()
 {
 	XMFLOAT2 enemyScale = GetScale();
@@ -229,20 +255,27 @@ void Item::Draw()
 		m_animFrame = 2;
 		break;
 	case KINOMI:
-		//m_animFrame = 0;//<<==ƒeƒNƒXƒ`ƒƒ‚ª‚È‚¢‚½‚ßƒRƒƒ“ƒgƒAƒEƒg
+		//m_animFrame = 0;//<<==ãƒ†ã‚¯ã‚¹ãƒãƒ£ãŒãªã„ãŸã‚ã‚³ãƒ¡ãƒ³ãƒˆã‚¢ã‚¦ãƒˆ
+	case GLOWING_ORE:
+		m_animFrame = 0.5;
+		break;
+   case MUSHROOM:
+		m_animFrame = 0;
 		break;
 	}
 
-	// ƒAƒCƒeƒ€•`‰æ
-	g_pContext->PSSetShaderResources(0, 1, &g_Texture);//g_Texture‚ğg‚¤‚æ‚¤‚Éİ’è‚·‚é
+	// ã‚¢ã‚¤ãƒ†ãƒ æç”»
+    ID3D11ShaderResourceView* itemTexture =
+		GetType() == MUSHROOM ? g_MushroomTexture : g_Texture;
+	g_pContext->PSSetShaderResources(0, 1, &itemTexture);//ä½¿ç”¨ã™ã‚‹ãƒ†ã‚¯ã‚¹ãƒãƒ£ã‚’è¨­å®š
 
 	DrawSpriteEx(GetPos(), enemyScale, GetColor(), m_animFrame, 4, 4);
 }
 
 //*****************************************************************************
-// ƒNƒŠƒGƒCƒg“™@ŠÖ”
+// ã‚¯ãƒªã‚¨ã‚¤ãƒˆç­‰ã€€é–¢æ•°
 //*****************************************************************************
-//=====ƒAƒCƒeƒ€ì¬=====
+//=====ã‚¢ã‚¤ãƒ†ãƒ ä½œæˆ=====
 Item* CreateItem(XMFLOAT2 position, ITEM_TYPE type)
 {
 	for (int i = 0; i < ITEM_MAX; i++)
@@ -251,7 +284,7 @@ Item* CreateItem(XMFLOAT2 position, ITEM_TYPE type)
 		{
 			g_item[i] = new Item(
 				position,
-				10.0f,							// ‚Æ‚è‚ ‚¦‚¸10B‚ ‚Æ‚ÅƒAƒCƒeƒ€í—Ş‚²‚Æ‚É”h¶
+				10.0f,							// ã¨ã‚Šã‚ãˆãš10ã€‚ã‚ã¨ã§ã‚¢ã‚¤ãƒ†ãƒ ç¨®é¡ã”ã¨ã«æ´¾ç”Ÿ
 				type
 			);
 
@@ -259,14 +292,14 @@ Item* CreateItem(XMFLOAT2 position, ITEM_TYPE type)
 		}
 	}
 
-	// ‹ó‚«‚ª‚È‚¢
+	// ç©ºããŒãªã„
 	return nullptr;
 }
-/* g‚¤‚Æ‚«‚Í
-CreateItem(XMFLOAT2(500.0f, 300.0f), DOG);@“™
+/* ä½¿ã†ã¨ãã¯
+CreateItem(XMFLOAT2(500.0f, 300.0f), DOG);ã€€ç­‰
 */
 
-//=====ƒAƒCƒeƒ€‚ğÁ‚·‚Æ‚«=====
+//=====ã‚¢ã‚¤ãƒ†ãƒ ã‚’æ¶ˆã™ã¨ã=====
 void DeleteItem(int index)
 {
 	if (index < 0 || index >= ITEM_MAX)
@@ -280,7 +313,7 @@ void DeleteItem(int index)
 		g_item[index] = nullptr;
 	}
 }
-// g‚¤‚Æ‚«‚Í@DeleteItem(i);@“™
+// ä½¿ã†ã¨ãã¯ã€€DeleteItem(i);ã€€ç­‰
 
 Item* const* GetItem()
 {
@@ -296,18 +329,18 @@ for (int i = 0; i < ITEM_MAX; i++)
 	{
 		XMFLOAT2 pos = item[i]->GetPos();
 	}
-}		//‚Á‚ÄŠ´‚¶‚Åg‚¤
+}		//ã£ã¦æ„Ÿã˜ã§ä½¿ã†
 
 */
 
-//=====g‚Á‚½ƒAƒCƒeƒ€‚ÌÁ–Å=====
+//=====ä½¿ã£ãŸã‚¢ã‚¤ãƒ†ãƒ ã®æ¶ˆæ»…=====
 void UseDeleteItem()
 {
 	for (int i = 0; i < ITEM_MAX; i++)
 	{
 		if (g_item[i] != nullptr)
 		{
-			// UpdateŒã‚ÉíœŠm”F
+			// Updateå¾Œã«å‰Šé™¤ç¢ºèª
 			if (g_item[i]->GetDelete())
 			{
 				DeleteItem(i);
@@ -317,20 +350,20 @@ void UseDeleteItem()
 }
 
 //*****************************************************************************
-// ƒAƒCƒeƒ€‚Ìí—Ş‚©‚çA…•ª‚Ì‰ñ•œ—Ê‚ğ’²‚×‚éŠÖ”
-// ˆø”@FtypeiƒAƒCƒeƒ€‚Ìí—Şj
-// –ß‚è’lF‰ñ•œ‚·‚é…•ª—Ê
+// ã‚¢ã‚¤ãƒ†ãƒ ã®ç¨®é¡ã‹ã‚‰ã€æ°´åˆ†ã®å›å¾©é‡ã‚’èª¿ã¹ã‚‹é–¢æ•°
+// å¼•æ•°ã€€ï¼štypeï¼ˆã‚¢ã‚¤ãƒ†ãƒ ã®ç¨®é¡ï¼‰
+// æˆ»ã‚Šå€¤ï¼šå›å¾©ã™ã‚‹æ°´åˆ†é‡
 //*****************************************************************************
 static float GetWaterRecovery(ITEM_TYPE type)
 {
-	//í—Ş‚É‡‚Á‚½’è”‚ğ•Ô‚·i’è”‚Ì’†g‚Í item.h ‚É‚ ‚éj
+	//ç¨®é¡ã«åˆã£ãŸå®šæ•°ã‚’è¿”ã™ï¼ˆå®šæ•°ã®ä¸­èº«ã¯ item.h ã«ã‚ã‚‹ï¼‰
 	switch (type)
 	{
-	case RINGO:		//ƒŠƒ“ƒS
+	case RINGO:		//ãƒªãƒ³ã‚´
 		return RINGO_WATER_RECOVERY;
-	case KINOMI:	//–Ø‚ÌÀ
+	case KINOMI:	//æœ¨ã®å®Ÿ
 		return KINOMI_WATER_RECOVERY;
-	default:		//‘z’èŠO‚Ìí—Ş‚Í‰ñ•œ‚µ‚È‚¢
+	default:		//æƒ³å®šå¤–ã®ç¨®é¡ã¯å›å¾©ã—ãªã„
 		return 0.0f;
 	}
 }

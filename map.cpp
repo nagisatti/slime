@@ -3,20 +3,13 @@
 *
 *
 *    作成者 アキ  変更日 2026/12/09
+*    変更者 佐藤  変更日 2026/12/16
 *			
 //======================================================================================*/
 
 //*****************************************************************************
 // インクルードファイル
 //*****************************************************************************
-#include <d3d11.h>
-#include <fstream>
-#include <sstream>
-#include <string>
-#include <vector>
-#include <DirectXMath.h>
-#include <cmath>
-
 #include "direct3d.h"
 #include "map.h"
 #include "shader.h"
@@ -26,7 +19,11 @@
 #include "sprite.h"
 #include "camera2d.h"
 #include "player.h"
-
+#include "mapEditor.h"
+#include "breakCeiling.h"
+#include "movingRock.h"
+#include "fallingFloor.h"
+#include "poison.h"
 
 
 //*****************************************************************************
@@ -39,58 +36,19 @@ static	ID3D11ShaderResourceView* g_Texture;
 const float SCREEN_WIDTH = (float)Direct3D_GetBackBufferWidth();
 const float SCREEN_HEIGHT = (float)Direct3D_GetBackBufferHeight();
 
-//エディター用
-int currentTile = 1;
-const int MAX_TILE = 6;		//タイル数に合わせた
-bool prvL = false;
-bool prvR = false;
-int prvScroll = 0;
-XMFLOAT2 previewPos{ 0.0f, 0.0f };
-bool showPreview = false;
-XMFLOAT4 previewColor{1.0f,1.0f,1.0f,0.5f};
-bool editMode = false;
-
-std::vector<std::vector<int>> MapChip;
-
-std::vector<TILE> Tile;
-
-int MapWidth = 0;
-int MapHeight = 0;
-
 XMFLOAT2 startPos;
 
-//落ちるブロック
-std::vector<FALL_BLOCK> FallBlocks;
+static std::vector<std::vector<int>> MapChip;
+static int MapWidth = 0;
+static int MapHeight = 0;
 
-int breakCeilingCheckTimer = 0;// プレイヤーを調べる間隔タイマー
-float shakeCeiling = 0.0f;
-const int BREAK_CEILING_CHECK_INTERVAL = 180;// 10フレームに1回、近くにいるか確認
-const int SHAKE_CEILING_INTERVAL = 160;// 落下20フレーム前から振動
-const float SHAKE_CEILING_POWER = 0.050f;// 振動幅
-const float SHAKE_CEILING_SPEED = 1.5f;// 振動速度
-const float BREAK_CEILING_RANGE_X =// 落下検知横
-TILE_SIZE * 2.0f;
-const float BREAK_CEILING_RANGE_Y =// 落下検知下
-TILE_SIZE * 4.0f;
-const float BREAK_CEILING_GRAVITY = 0.0025f;// 落下時の重力
-const float BREAK_CEILING_MAX_SPEED = 0.1f;// 最大落下速度
-const float BREAK_CEILING_DAMAGE = 10.0f;// プレイヤーに与えるダメージ
-
-//*****************************************************************************
-// 関数初期化
-//*****************************************************************************
-// プレイヤー感知
-bool PlayerSensing(XMFLOAT2 playerPos, XMFLOAT2 blockPos);
+std::vector<TILE> Tile;
 
 //*****************************************************************************
 // 初期化
 //*****************************************************************************
 void MapInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 {
-	// 落下ブロック初期化
-	FallBlocks.clear();
-	breakCeilingCheckTimer = 0;
-
 	// テクスチャ読み込み
 	TexMetadata metadata;
 	ScratchImage image;
@@ -107,7 +65,16 @@ void MapInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 	}
 
 	MapRebuild();
+	FallingFloorInitialize();
+
+	// 崩れる天井の初期化
+	BreakCeilingInitialize();
+
+	// 動く岩の初期化
+	MovingRockInitalize();
 	
+	// マップのエディタ初期化
+	MapEditorInitialize();
 }
 
 
@@ -117,7 +84,11 @@ void MapInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 void MapFinalize()
 {
 	// 落下中のブロックを削除
-	FallBlocks.clear();
+	BreakCeilingFinalize();
+
+	// 動く岩の終了処理
+	MovingRockFinalize();
+	FallingFloorFinalize();
 
 	if (g_Texture != NULL)
 	{
@@ -132,106 +103,18 @@ void MapFinalize()
 //*****************************************************************************
 void MapUpdate()
 {
+	/*	エディタ－操作*/
+	MapEditorUpdate();
+
 	// 通常プレイ中のみ脆い天井を更新
-	if (!editMode)
+	if (!MapEditor())
 	{
 		BreakCeilingUpdate();
+		MovingRockUpdate();
+     FallingFloorUpdate();
+		PoisonUpdate();
 	}
-
-	/*	エディタ－操作*/ {
-		if (Keyboard_IsKeyDownTrigger(KK_I))
-		{
-			editMode = !editMode;
-		}
-		if (!editMode)
-		{
-			showPreview = false;
-			Mouse_State mouse{};
-			Mouse_GetState(&mouse);
-			prvL = mouse.leftButton;
-			prvR = mouse.rightButton;
-			return;
-		}
-		if (Keyboard_IsKeyDownTrigger(KK_R))
-		{
-			MapReload();
-		}
-		if (editMode && Keyboard_IsKeyDownTrigger(KK_Z))
-		{
-			MapSaveCSV("asset\\map\\map.csv");
-		}
-		if (editMode && Keyboard_IsKeyDownTrigger(KK_N))
-		{
-			AddRow();
-		}
-		if (editMode && Keyboard_IsKeyDownTrigger(KK_K))
-		{
-			AddColumn();
-		}
-		if (editMode && Keyboard_IsKeyDownTrigger(KK_U))
-		{
-			RemoveRow();
-		}
-		if (editMode && Keyboard_IsKeyDownTrigger(KK_J))
-		{
-			RemoveColumn();
-		}
-
-		Mouse_State mouse{};
-		Mouse_GetState(&mouse);
-		int mouseScroll = mouse.scrollWheelValue - prvScroll;
-		int steps = mouseScroll / WHEEL_DELTA;
-		if (mouseScroll != 0)
-		{
-			if (steps > 0)
-			{
-				currentTile--;
-			}
-			else if (steps < 0)
-			{
-				currentTile++;
-			}
-			if (currentTile > MAX_TILE)
-			{
-				currentTile = 1;
-			}
-			if (currentTile < 1)
-			{
-				currentTile = MAX_TILE;
-			}
-		}
-
-		XMFLOAT2 mouseScreen{ static_cast<float>(mouse.x), static_cast<float>(mouse.y) };
-		XMFLOAT2 mouseWorld = Camera2D_ScreenToWorld(mouseScreen);
-
-		int mx = 0;
-		int my = 0;
-
-		bool inMap = MouseToMap(mouseWorld, mx, my);
-		showPreview = inMap && !mouse.rightButton;
-
-		if (showPreview)
-		{
-			previewPos = XMFLOAT2(
-				startPos.x + mx * TILE_SIZE,
-				startPos.y - my * TILE_SIZE
-			);
-		}
-		if (inMap && mouse.leftButton && !prvL)
-		{
-			SetTile(mx, my, currentTile);
-		}
-		if (inMap && mouse.rightButton && !prvR)
-		{
-			SetTile(mx, my, 0);
-		}
-
-		prvScroll = mouse.scrollWheelValue;
-		prvL = mouse.leftButton;
-		prvR = mouse.rightButton;
-
-	}
-
+	
 }
 
 //*****************************************************************************
@@ -250,17 +133,10 @@ void MapDraw()
 		{
 			XMFLOAT2 drawPos = Tile[i].pos;
 
-			if (Tile[i].txt == BREAK_CEILING - 1)// 脆い天井だけ振動
+			// 脆い天井だけ揺らす
+			if (Tile[i].txt == BREAK_CEILING - 1)
 			{
-				if (breakCeilingCheckTimer >= SHAKE_CEILING_INTERVAL)
-				{
-					float shakeTime =
-						static_cast<float>(
-							breakCeilingCheckTimer - SHAKE_CEILING_INTERVAL);
-
-					drawPos.x +=
-						sinf(shakeTime * SHAKE_CEILING_SPEED) * SHAKE_CEILING_POWER;
-				}
+				drawPos.x += BreakCeilingGetShakeOffset();
 			}
 
 			int txt = 0;
@@ -284,6 +160,9 @@ void MapDraw()
 			case BREAK_CEILING:
 				txt = STONE;
 				break;
+			case POISON:
+				txt = WATER - 1;
+				break;
 			}
 
 			DrawSpriteAq(
@@ -295,19 +174,15 @@ void MapDraw()
 	}
 
 	// 落下中の脆い天井を描画
-	BreakCeilingDraw();
+	BreakCeilingDraw(g_Texture);
 
-	if (editMode&&showPreview)
-	{
-		DrawSpriteAq(
-			previewPos,
-			XMFLOAT2(TILE_SIZE, TILE_SIZE),
-			previewColor,
-			currentTile - 1,4,4
-		);
-	}
+	// 動く岩の描画
+	MovingRockDraw(g_Texture);
+	FallingFloorDraw(g_Texture);
+
+	// エディタモードの描画
+	MapEditorDraw(g_Texture);
 }
-
 
 void SetTile(int x, int y, int tileID)
 {
@@ -337,6 +212,7 @@ const std::vector<TILE>& GetTiles()
 	return Tile;
 }
 
+// タイルが固体（触れる）か？
 bool TileIsSolid(int tileID)
 {
 	switch (tileID)
@@ -351,7 +227,7 @@ bool TileIsSolid(int tileID)
 	}
 }
 
-bool MapCheckCollision(const DirectX::XMFLOAT2& pos, const DirectX::XMFLOAT2& size, DirectX::XMFLOAT2& hitPos, DirectX::XMFLOAT2& hitSize, int& hitTileID)
+bool MapCheckTileCollision(const XMFLOAT2& pos, const XMFLOAT2& size, XMFLOAT2& hitPos, XMFLOAT2& hitSize, int& hitTileID)
 {
 	hitTileID = 0; 
 
@@ -377,6 +253,29 @@ bool MapCheckCollision(const DirectX::XMFLOAT2& pos, const DirectX::XMFLOAT2& si
 			return true;
 		}
 	}
+	return false;
+}
+
+bool MapCheckCollision(const XMFLOAT2& pos, const XMFLOAT2& size, XMFLOAT2& hitPos, XMFLOAT2& hitSize, int& hitTileID)
+{
+	if (MapCheckTileCollision(pos, size, hitPos, hitSize, hitTileID))
+	{
+		return true;
+	}
+
+	// 動く岩の当たっているかの判定
+	if (MovingRockCheckCollision(pos, size, hitPos, hitSize))
+	{
+		hitTileID = 0;
+		return true;
+	}
+
+	if (FallingFloorCheckCollision(pos, size, hitPos, hitSize))
+	{
+		hitTileID = FALLING_FLOOR;
+		return true;
+	}
+
 	return false;
 }
 
@@ -483,11 +382,8 @@ bool LoadMapCSV(const char* filename)
 	return true;
 }
 
-
 void MapRebuild()
 {
-	Tile.clear();
-
 	startPos={ -(TILE_SIZE / 2.0f) * 10, (TILE_SIZE / 2.0f) * 5.0f };
 
 	Tile.reserve(MapWidth * MapHeight);
@@ -498,7 +394,7 @@ void MapRebuild()
 		{
 			int tileID = MapChip[y][x];
 
-			if (tileID <= 0)
+            if (tileID <= 0 || tileID == FALLING_FLOOR)
 			{
 				continue;
 			}
@@ -529,7 +425,6 @@ void MapRebuild()
 
 }
 
-
 void MapReload()
 {
 	if (!LoadMapCSV("asset\\map\\map.csv"))
@@ -540,7 +435,13 @@ void MapReload()
 	MapRebuild();
 }
 
-
+XMFLOAT2 MapToWorld(int x, int y)
+{
+	return XMFLOAT2{
+		startPos.x + x * TILE_SIZE,
+		startPos.y - y * TILE_SIZE
+	};
+}
 
 bool MouseToMap(const XMFLOAT2& worldPos,int&mx, int& my)
 {
@@ -551,13 +452,6 @@ bool MouseToMap(const XMFLOAT2& worldPos,int&mx, int& my)
 			my >= 0 && my < MapHeight);
 
 }
-
-
-bool MapEditor()
-{
-	return editMode;
-}
-
 
 void AddRow()
 {
@@ -572,6 +466,7 @@ void AddRow()
 
 	MapRebuild();
 }
+
 void AddColumn()
 {
 	if (MapHeight <= 0)
@@ -598,6 +493,7 @@ void RemoveRow()
 
 	MapRebuild();
 	}
+
 void RemoveColumn()
 {
 	if (MapWidth <= 1)
@@ -612,8 +508,6 @@ void RemoveColumn()
 
 	MapRebuild();
 }
-
-
 
 bool MapSaveCSV(const char* filename)
 {
@@ -642,296 +536,51 @@ bool MapSaveCSV(const char* filename)
 	return file.good();
 }
 
-// プレイヤー感知
-bool PlayerSensing(XMFLOAT2 playerPos, XMFLOAT2 blockPos)
+//*****************************************************************************
+// マップチップのゲッター
+//*****************************************************************************
+int MapGetTile(int x, int y)
 {
-	// プレイヤーとの距離
-	float distanceX = fabsf(playerPos.x - blockPos.x);
+	if (x < 0 || x >= MapWidth || y < 0 || y >= MapHeight) return 0;
 
-	// プレイヤーがブロックより下なら正になる
-	float distanceY = blockPos.y - playerPos.y;
-
-	
-	// 横方向の範囲外
-	if ((distanceX > BREAK_CEILING_RANGE_X))
-	{
-		return false;
-	}
-
-	// プレイヤーがブロックより上にいる
-	if (distanceY < 0.0f)
-	{
-		return false;
-	}
-
-	// 下方向の検知距離より遠い
-	if (distanceY > BREAK_CEILING_RANGE_Y)
-	{
-		return false;
-	}
-	
-
-	//if ((distanceX > BREAK_CEILING_RANGE_X) ||// 横方向の範囲外
-	//	(distanceY < 0.0f) ||// プレイヤーがブロックより上にいる
-	//	(distanceY > BREAK_CEILING_RANGE_Y))// 下方向の検知距離より遠い
-	//{
-	//	return true;
-	//}
-
-	return true;// 全て該当しないなら感知範囲内
-};
-
-void BreakCeilingUpdate()
-{
-	Player* player = GetPlayer();
-
-	// プレイヤーが存在しない場合
-	if (player == nullptr)
-	{
-		return;
-	}
-
-	XMFLOAT2 playerPosition =
-		player->GetPos();
-
-	XMFLOAT2 playerScale =
-		player->GetScale();
-
-	// ==================================================
-	// 一定間隔でプレイヤーが近くにいるか確認
-	// ==================================================
-	breakCeilingCheckTimer++;
-
-	if (breakCeilingCheckTimer >=
-		BREAK_CEILING_CHECK_INTERVAL)
-	{
-		breakCeilingCheckTimer = 0;
-
-		bool mapChanged = false;
-
-		for (int y = 0; y < MapHeight; y++)
-		{
-			for (int x = 0; x < MapWidth; x++)
-			{
-				// 脆い天井以外は無視
-				if (MapChip[y][x] !=
-					BREAK_CEILING)
-				{
-					continue;
-				}
-
-				// マップ座標からワールド座標へ変換
-				XMFLOAT2 blockPosition
-				{
-					startPos.x + x * TILE_SIZE,
-					startPos.y - y * TILE_SIZE
-				};
-
-
-				if (!PlayerSensing(playerPosition, blockPosition))
-				{
-					continue;
-				}
-
-				// ==========================================
-				// 落下ブロックを作成
-				// ==========================================
-				FALL_BLOCK newBlock{};
-
-				newBlock.pos =
-					blockPosition;
-
-				newBlock.size =
-					XMFLOAT2(TILE_SIZE, TILE_SIZE);
-
-				newBlock.velocityY = 0.0f;
-
-				newBlock.tileID = MapChip[y][x];
-
-				newBlock.use = true;
-				newBlock.contactTrigger = false;
-
-				FallBlocks.push_back(newBlock);
-
-				// 通常マップから一時的に消す
-				MapChip[y][x] = 0;
-
-				mapChanged = true;
-			}
-		}
-
-		// 複数ブロックが落ちても、再構築は1回だけ
-		if (mapChanged)
-		{
-			MapRebuild();
-		}
-	}
-
-	// ==================================================
-	// 落下ブロックの更新
-	// ==================================================
-	bool landedBlockExists = false;
-
-	for (FALL_BLOCK& block : FallBlocks)
-	{
-		if (!block.use)
-		{
-			continue;
-		}
-
-		// ==========================================
-		// 重力
-		// ==========================================
-		block.velocityY -=
-			BREAK_CEILING_GRAVITY;
-
-		if (block.velocityY <
-			-BREAK_CEILING_MAX_SPEED)
-		{
-			block.velocityY =
-				-BREAK_CEILING_MAX_SPEED;
-		}
-
-		// ==========================================
-		// Y方向へ移動
-		// ==========================================
-		block.pos.y +=
-			block.velocityY;
-
-		// ==========================================
-		// ブロック側からプレイヤーとの接触判定
-		// ==========================================
-		bool hitPlayer =
-			CheckBoxCollider(
-				block.pos,
-				playerPosition,
-				block.size,
-				playerScale);
-
-		if (hitPlayer)
-		{
-			// 落下中かつ接触した瞬間だけダメージ
-			if (block.velocityY < 0.0f &&
-				!block.contactTrigger)
-			{
-				float nextWater =
-					player->GetWater() -
-					BREAK_CEILING_DAMAGE;
-
-				if (nextWater > 0.0f)
-				{
-					player->SetWater(nextWater);
-				}
-				else
-				{
-					player->SetWater(0.0f);
-				}
-
-				block.contactTrigger = true;
-			}
-		}
-		else
-		{
-			// プレイヤーから離れた
-			block.contactTrigger = false;
-		}
-
-		// ==========================================
-		// 地面・他タイルとの接触判定
-		// ==========================================
-		XMFLOAT2 hitPosition{};
-		XMFLOAT2 hitSize{};
-		int hitTileID = 0;
-
-		bool hitMap =
-			MapCheckCollision(
-				block.pos,
-				block.size,
-				hitPosition,
-				hitSize,
-				hitTileID);
-
-		if (!hitMap)
-		{
-			continue;
-		}
-
-		// 落下中に地面へ接触
-		if (block.velocityY < 0.0f)
-		{
-			// 地面の上へ位置補正
-			block.pos.y =
-				hitPosition.y +
-				hitSize.y / 2.0f +
-				block.size.y / 2.0f;
-
-			block.velocityY = 0.0f;
-
-			// 着地位置をマップ座標へ変換
-			int mapX = 0;
-			int mapY = 0;
-
-			if (MouseToMap(
-				block.pos,
-				mapX,
-				mapY))
-			{
-				// 位置が空なら再ブロック化
-				if (MapChip[mapY][mapX] == 0)
-				{
-					MapChip[mapY][mapX] = DIRT;// 落っこちた後
-
-					block.use = false;
-					landedBlockExists = true;
-				}
-			}
-		}
-	}
-
-	// 着地したブロックをマップへ反映
-	if (landedBlockExists)
-	{
-		MapRebuild();
-	}
-
-	// ==================================================
-	// 使用終了した落下ブロックを削除
-	// ==================================================
-	for (auto it = FallBlocks.begin();
-		it != FallBlocks.end();)
-	{
-		if (!it->use)
-		{
-			it = FallBlocks.erase(it);
-		}
-		else
-		{
-			++it;
-		}
-	}
+	return MapChip[y][x];
 }
 
-// 落下中ブロックの描画
-void BreakCeilingDraw()
+//*****************************************************************************
+// マップチップのセッター
+//*****************************************************************************
+bool MapSetTile(int x, int y, int tileID)
 {
-	for (const FALL_BLOCK& block : FallBlocks)
+	if (x < 0 || x >= MapWidth || y < 0 || y >= MapHeight) return false;
+
+	if (tileID < 0 || tileID > 16)
 	{
-		if (!block.use)
-		{
-			continue;
-		}
-
-		
-
-		DrawSpriteAq(
-			block.pos,
-			block.size,
-			XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f),
-			WATER - 1, // block.tileID - 1 に後で変更
-			4,
-			4
-		);
+		return false;
 	}
+
+	if (MapChip[y][x] == tileID)
+	{
+		return false;
+	}
+
+	MapChip[y][x] = tileID;
+	return true;
+}
+
+//*****************************************************************************
+// マップ幅のゲッター
+//*****************************************************************************
+int MapGetWidth()
+{
+	return MapWidth;
+}
+
+//*****************************************************************************
+// マップ高さのゲッター
+//*****************************************************************************
+int MapGetHeight()
+{
+	return MapHeight;
 }
 
 //無視	

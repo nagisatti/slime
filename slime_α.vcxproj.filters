@@ -132,6 +132,44 @@
     <ClCompile Include="lighting.cpp">
       <Filter>Game\Map</Filter>
     </ClCompile>
+    <ClCompile Include="dog.cpp">
+      <Filter>Game\Enemy</Filter>
+    </ClCompile>
+    <ClCompile Include="crow.cpp">
+      <Filter>Game\Enemy</Filter>
+    </ClCompile>
+    <ClCompile Include="mole.cpp">
+      <Filter>Game\Enemy</Filter>
+    </ClCompile>
+    <ClCompile Include="mapEditor.cpp">
+      <Filter>Game\Map</Filter>
+    </ClCompile>
+    <ClCompile Include="breakCeiling.cpp">
+      <Filter>Game\Object</Filter>
+    </ClCompile>
+    <ClCompile Include="movingRock.cpp">
+      <Filter>Game\Object</Filter>
+    </ClCompile>
+    <ClCompile Include="waterGauge.cpp">
+      <Filter>Game\Player</Filter>
+    </ClCompile>
+    <ClCompile Include="poison.cpp">
+    </ClCompile>
+    <ClCompile Include="bat.cpp">
+      <Filter>Game\Enemy</Filter>
+    </ClCompile>
+    <ClCompile Include="chibi.cpp">
+      <Filter>Game\Object</Filter>
+    </ClCompile>
+    <ClCompile Include="chibiUI.cpp">
+      <Filter>Game\Object</Filter>
+    </ClCompile>
+    <ClCompile Include="switch.cpp">
+      <Filter>Game\Object</Filter>
+    </ClCompile>
+    <ClCompile Include="fallingFloor.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="camera.h">
@@ -216,6 +254,44 @@
     </ClInclude>
     <ClInclude Include="lighting.h">
       <Filter>Game\Map</Filter>
+    </ClInclude>
+    <ClInclude Include="dog.h">
+      <Filter>Game\Enemy</Filter>
+    </ClInclude>
+    <ClInclude Include="crow.h">
+      <Filter>Game\Enemy</Filter>
+    </ClInclude>
+    <ClInclude Include="mole.h">
+      <Filter>Game\Enemy</Filter>
+    </ClInclude>
+    <ClInclude Include="mapEditor.h">
+      <Filter>Game\Map</Filter>
+    </ClInclude>
+    <ClInclude Include="breakCeiling.h">
+      <Filter>Game\Object</Filter>
+    </ClInclude>
+    <ClInclude Include="movingRock.h">
+      <Filter>Game\Object</Filter>
+    </ClInclude>
+    <ClInclude Include="waterGauge.h">
+      <Filter>Game\Player</Filter>
+    </ClInclude>
+    <ClInclude Include="poison.h">
+    </ClInclude>
+    <ClInclude Include="bat.h">
+      <Filter>Game\Enemy</Filter>
+    </ClInclude>
+    <ClInclude Include="chibi.h">
+      <Filter>Game\Object</Filter>
+    </ClInclude>
+    <ClInclude Include="chibiUI.h">
+      <Filter>Game\Object</Filter>
+    </ClInclude>
+    <ClInclude Include="switch.h">
+      <Filter>Game\Object</Filter>
+    </ClInclude>
+    <ClInclude Include="fallingFloor.h">
+      <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

@@ -2,7 +2,7 @@
 *  ・lighting.cpp
 *
 *    作成者 アキ  変更日 2026/11/23
-*			アキ  変更日 2026/12/03
+*			佐藤  変更日 2026/12/14
 *
 *
 //======================================================================================*/
@@ -20,6 +20,14 @@
 #include <algorithm>
 
 using namespace DirectX;
+
+
+//*****************************************************************************
+// 定数
+//*****************************************************************************
+// 最初のライトの強さ
+// 使い方的に統一して良さそうと思った
+static constexpr float LIGHT_RAD_SOFT = 1.0f;
 
 
 //*****************************************************************************
@@ -45,14 +53,20 @@ struct DarknessBuffer
 };
 static_assert(sizeof(DarknessBuffer) == 64);
 
+// 設定されたライトの強さ
+float setLightRadSoft;
+// プレイヤーのライト強さ
+float playerLightRadSoft;
+// 設定されたライトの時間
+int LightTime;
 
 //テスト用
 static DARKAREA g_DarkRegion{
     XMFLOAT2(0.0f, 0.0f), //位置
     XMFLOAT2(12.0f, 8.0f),  //サイズ
     0.85f, //アルファ、１＝真っ黒
-    1.0f,  //プレイヤーライト半径 - 遠
-    1.0f   //プレイヤーライト半径 - 近
+    LIGHT_RAD_SOFT,  //プレイヤーライト半径 - 遠
+    LIGHT_RAD_SOFT   //プレイヤーライト半径 - 近
 };
 float roundness = 4.0f; //暗いところの角　0.0f～4.0f
 static float g_FogTime = 0.0f; 
@@ -70,6 +84,14 @@ static ID3D11BlendState* g_DarknessBlend = nullptr;
 bool LightingInitialize(ID3D11Device* pDevice)
 {
     std::ifstream file("darkness_pixshader.cso",std::ios::binary | std::ios::ate);
+
+    // 設定されたライトの強さ初期化
+    setLightRadSoft = 0.0f;
+    // プレイヤーのライトの強さ初期化
+    playerLightRadSoft = 0.0f;
+    // 設定されたライトの時間初期化
+    LightTime = 0;
+
 
     if (!file) return false;
 
@@ -144,7 +166,10 @@ bool LightingInitialize(ID3D11Device* pDevice)
  void LightingUpdate()
 {
     g_FogTime += 1.0f / 60.0f;
-    
+
+    // ライトの広さのセット
+    g_DarkRegion.lightRad = LightPowerUpdate();
+    g_DarkRegion.lightSoft = LightPowerUpdate();
 }
  //*****************************************************************************
  // 描画
@@ -224,10 +249,48 @@ void LightingDraw()
 
 }
 
+// ライトの強さの設定
+// power    強さ　１以上なら強化　　-１以下なら弱体化
+// time     設定する時間      60で1秒
+void SetLightPower(float power, int time)
+{
+    setLightRadSoft = power;
+
+    LightTime = time;
+}
 
 
+float LightPowerUpdate()
+{
+    if (LightTime > 0)// 設定されたライトの時間が 0より上なら
+    {// プレイヤーのライトがセットされたライトより小さいなら
+        if (setLightRadSoft > playerLightRadSoft)
+        {
+            playerLightRadSoft += setLightRadSoft / 50.0f;// ぶわっと広がる
+        }
+        else if (setLightRadSoft < playerLightRadSoft)// setより広がってしまったら
+        {
+            playerLightRadSoft = setLightRadSoft;
+        }
 
+        LightTime--;
+    }
+    else if((LightTime == 0) && (setLightRadSoft != 0.0f))// 設定されたライトの時間が 0かつsetが0でないなら
+    {// プレイヤーのライトが初期設定ライトより大きいなら
+        if (LIGHT_RAD_SOFT < playerLightRadSoft)
+        {
+            playerLightRadSoft -= setLightRadSoft / 1000.0f;// じわじわと狭める
+        }
+        else if (LIGHT_RAD_SOFT >= playerLightRadSoft)// 初期設定より狭まってしまったら
+        {
+            setLightRadSoft = 0.0f;
+        }
+    }
+    else
+    {
+        playerLightRadSoft = LIGHT_RAD_SOFT;//全て該当しないなら初期設定
+    }
 
-
-
+    return playerLightRadSoft;
+}
 

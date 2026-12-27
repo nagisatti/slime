@@ -3,7 +3,7 @@
 *    マップの状態を表す型と、初期化・更新に使う関数を宣言する。
 *
 *    作成者 アキ  変更日 2026/11/23
-*			アキ  変更日 2026/12/03
+*			佐藤  変更日 2026/12/16
 *
 *
 //======================================================================================*/
@@ -13,7 +13,15 @@
 //*****************************************************************************
 // インクルードファイル
 //*****************************************************************************
+#include <d3d11.h>
+#include <fstream>
+#include <sstream>
+#include <string>
+#include <vector>
+#include <DirectXMath.h>
+#include <cmath>
 
+using namespace DirectX;
 
 //*****************************************************************************
 // 定数
@@ -24,11 +32,6 @@
 #define		TILE_SIZE		(1.25f)
 #define		TEXTURE_SIZE	(0.25f)
 
-extern std::vector<std::vector<int>> MapChip;
-
-extern int MapWidth;
-extern int MapHeight;
-
 enum TILESET
 {
 	GRASS = 1,
@@ -36,7 +39,8 @@ enum TILESET
 	STONE,
 	WATER,
 	BREAK_CEILING,
-
+	POISON = 9,
+	FALLING_FLOOR,
 
 	GOAL,
 	TILE_MAX
@@ -55,18 +59,7 @@ public:
 	XMFLOAT4 col;
 	int txt;
 
-};
-
-class FALL_BLOCK
-{
-public:
-	XMFLOAT2 pos;
-	XMFLOAT2 size;
-	float velocityY;
-	int tileID;
-	bool use;
-	bool damage;
-	bool contactTrigger;
+	XMFLOAT2 GetPos() { return pos; }
 };
 
 //*****************************************************************************
@@ -79,18 +72,20 @@ void MapDraw();
 
 bool TileIsSolid(int tileID);
 bool MapCheckCollision(	
-	const DirectX::XMFLOAT2& pos,
-	const DirectX::XMFLOAT2& size,
-	DirectX::XMFLOAT2& hitPos,
-	DirectX::XMFLOAT2& hitSize,
+	const XMFLOAT2& pos,
+	const XMFLOAT2& size,
+	XMFLOAT2& hitPos,
+	XMFLOAT2& hitSize,
 	int& hitTileID);
-int GetTileType(const DirectX::XMFLOAT2& pos, const DirectX::XMFLOAT2& size);
+int GetTileType(const XMFLOAT2& pos, const XMFLOAT2& size);
+
+XMFLOAT2 MapToWorld(int x, int y);
 
 void SetTile(int x, int y, int tileID);
 void MapReload();
 void MapRebuild();
 bool MouseToMap(const XMFLOAT2& worldPos, int& mx, int& my);
-bool MapEditor();
+
 
 void AddRow();
 void AddColumn();
@@ -100,14 +95,13 @@ void RemoveColumn();
 bool MapSaveCSV(const char* filename);
 bool LoadMapCSV(const char* filename);
 
+bool MapCheckTileCollision(const XMFLOAT2& pos, const XMFLOAT2& size,XMFLOAT2& hitPos, XMFLOAT2& hitSize, int& hitTileID);
+
+int  MapGetTile(int x, int y);
+bool MapSetTile(int x, int y, int tileID);
+int MapGetWidth();
+int MapGetHeight();
+
 const std::vector<TILE>& GetTiles();
-
-
-void BreakCeilingUpdate();
-void BreakCeilingDraw();
-
-bool CheckFallBlockDamage(
-	const DirectX::XMFLOAT2& playerPos,
-	const DirectX::XMFLOAT2& playerSize);
 
 #endif // !MAP_H#pragma once

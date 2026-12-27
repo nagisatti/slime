@@ -16,6 +16,10 @@
 #include "item.h"
 #include "background.h"
 #include "lighting.h"
+#include "mapEditor.h"
+#include "chibi.h"
+#include "chibiUI.h"
+#include "switch.h"
 
 static LIGHTOBJECT GlobalLight;
 
@@ -29,6 +33,9 @@ void Game_Initialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 	MapInitialize(pDevice, pContext);
 	PlayerInitialize(pDevice, pContext);
 	EnemyInitialize(pDevice, pContext);
+	SwitchInitialize(pDevice, pContext);
+	ChibiInitialize(pDevice, pContext);
+	ChibiUIInitialize(pDevice, pContext);
 	ItemInitialize(pDevice, pContext);
 	BackGroundInitialize(pDevice, pContext);
 
@@ -61,8 +68,11 @@ void Game_Finalize()
 {
 	ItemFinalize();
 	EnemyFinalize();
+	SwitchFinalize();
 	PlayerFinalize();
 	MapFinalize();
+	ChibiFinalize();
+	ChibiUIFinalize();
 	BackGroundFinalize();
 	//UnloadAudio(g_BgmID);//サウンドの開放
 	Camera2D_Finalize();
@@ -87,8 +97,11 @@ void Game_Update()
 
 	MapUpdate();
 	ItemUpdate();
+	ChibiUpdate();
+	ChibiUIUpdate();
 	// �v���C���[��ǂ�������J����(�v���C���[�̍X�V���I������u��v�ɌĂ�)
 	EnemyUpdate();
+	SwitchUpdate();
 	LightingUpdate();
 }
 
@@ -104,8 +117,11 @@ void Game_Draw()
 	Shader_Begin();        //シェーダーを有効にする
 	BackGroundDraw();
 	MapDraw();
+	ChibiDraw();
 	ItemDraw();
 	EnemyDraw();
+	SwitchDraw();
 	PlayerDraw();          //プレイヤーを一番手前にする（敵に隠れないようにするのであれば）
 	LightingDraw();
+	ChibiUIDraw();
 }

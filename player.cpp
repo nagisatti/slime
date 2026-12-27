@@ -2,10 +2,11 @@
 *  ・player.cpp
 *    プレイヤーの動きや状態を書いてる
 *
-*    作成者 大塚  変更日 2026/12/04
-*    更新者 三代川  変更日 2026/12/08
+*    作成者 大塚  変更日 2026/12/26
+*    更新者 三代川  変更日 2026/12/20
 *    更新者 アキ  変更日 2026/12/03
-*
+*	 更新者 佐藤  変更日 2026/12/16
+*	 更新者 菅原  変更日 2026/12/18
 *
 //======================================================================================*/
 
@@ -25,6 +26,9 @@
 #include <vector>
 #include "fade.h"
 #include "map.h"
+#include "item.h"
+#include "waterGauge.h"
+#include "switch.h"
 
 //確認用
 #include "shader.h"
@@ -32,43 +36,64 @@
 //*****************************************************************************
 // 定数
 //*****************************************************************************
+#pragma region 定数
 static constexpr int BUTTON_A{ 0 };// 切り離しボタン
 static constexpr int BUTTON_B{ 1 };//ジャンプボタン
+static constexpr int BUTTON_X{ 2 };//変身解除ボタン
 static constexpr int BUTTON_Y{ 3 };//ダッシュボタン
 static constexpr float COLLISION_MARGIN{ 0.01f };//横の当たり判定の時だけ、高さを少し小さくする量
 static constexpr XMFLOAT4 COLOR_PLAYER{ 1.0f, 1.0f, 1.0f, 1.0f };
 static constexpr XMFLOAT4 COLOR_BLOCK{ 0.5f, 0.5f, 0.5f, 1.0f };
 static constexpr float MIN_WATER_GAGE{ 20.0f }; // 特殊移動時に必要な最低限の水分量
-static constexpr float WATER_GAUGE_WIDTH{ 1000.0f };
-static constexpr float WATER_GAUGE_HEIGHT{ 78.0f };
-static constexpr float WATER_GAUGE_BOTTOM{ 42.0f };
-static constexpr float WATER_GAUGE_RADIUS{ 18.0f };
-static constexpr float WATER_GAUGE_INSET_X{ 12.0f };
-static constexpr float WATER_GAUGE_INSET_Y{ 30.0f };
-static constexpr XMFLOAT4 COLOR_WATER_GAUGE{ 0.62f, 0.88f, 0.92f, 1.0f };
 static constexpr float STICK_DEDZONE{ 0.2f };//スティック入力の最小範囲（これ以上小さい数値は0.0fとみなす）
 static constexpr float PLAYER_DEAD_LINE{ -5.0f };//プレイヤーが死亡判定をくらうY座標
 
 //--------------------テクスチャのコマ数上限--------------------
 static constexpr int MOVE_FRAME_MAX{ 7 };//移動テクスチャの上限
-static constexpr int JUMP_FRAME_MAX{ 2 };//ジャンプテクスチャの上限
+static constexpr int JUMP_FRAME_MAX{ 8 };//ジャンプテクスチャの上限
 static constexpr int DASH_FRAME_MAX{ 6 };//ダッシュテクスチャの上限
+
+static constexpr int JUMP_TAKEOFF_LAST{ 2 };//踏み切りの最後のコマ
+static constexpr int JUMP_RISE_FRAME{ 3 };//上昇中のコマ
+static constexpr int JUMP_APEX_FRAME{ 4 };//頂上のコマ
+static constexpr int JUMP_FALL_FRAME{ 5 };//落下中のコマ
+static constexpr int JUMP_LAND_FIRST{ 6 };//着地の最初のコマ
+static constexpr int JUMP_LAND_LAST{ 8 };//着地の最後のコマ
+
+//--------------------ジャンプ--------------------
+static constexpr float JUMP_APEX_RANGE{ 1.0f };//頂点とみなす速さの値
+static constexpr int JUMP_ANIM_WAIT{ 4 };//何フレームごとにコマを進めるか
+
+
 //--------------------跡関係--------------------
 static constexpr int TRAIL_MAX{ 32 };//同時に出せる量
 static constexpr float TRAIL_INTERVAL{ 2.0f };//何秒ごとに跡を残すのか
 static constexpr float TRAIL_LIFE{ 1.5f };//跡が消えるまでの時間
-static constexpr int TRAIL_FRAME{ 3 };//コマ数
+static constexpr int TRAIL_FRAME{ 5 };//コマ数
+static constexpr float TRAIL_BOTTOM_MARGIN{ 0.0f };//隙間の割合（浮くなら大きくする）（仮）
+static constexpr float TRAIL_BACK_RATE{ 0.9f };//後ろにずらす量
+
+//--------------------無敵時間--------------------
+static constexpr float INVINCIBLE_TIME{ 2.0f };//無敵時間
+static constexpr float INVINCIBLE_ALPHA{ 0.6f };//無敵時のα値
+
+//--------------------毒--------------------
+static constexpr float POISON_COOLTIME{ 3.0f };// 毒のクールタイム
+static constexpr int POISON_COUNT{ 5 };
+static constexpr float POISON_DAMAGE{ 5.0f };
+
+#pragma endregion
 
 struct Trail
 {
 	bool used;//使っているか
 	XMFLOAT2 pos;//跡を出した位置
+	XMFLOAT2 size;//跡の大きさ
 	float direction;//向き
 	float life;//消えるまでの残り時間
 };
 
 static Trail g_trails[TRAIL_MAX] = {};//跡を入れておく配列
-static ID3D11ShaderResourceView* g_effectTexture = nullptr;
 
 
 struct TestBlock
@@ -92,20 +117,27 @@ namespace
 	//optional：値が存在するかもしれないし、しないかもしれない（ぬるぽかどうか判断する）
 	std::optional<Player> g_player;
 	std::vector<DetachedBody> detachedBody;
+
+	int g_transformTarget = -1;
 }
 
 //プレイヤー専用のテクスチャ
 static ID3D11ShaderResourceView* g_playerTexture = nullptr;
 static ID3D11ShaderResourceView* g_playerJumpTexture = nullptr;
-static ID3D11ShaderResourceView* g_waterTexture = nullptr;
-static ID3D11ShaderResourceView* g_waterFillTexture = nullptr;
+static ID3D11ShaderResourceView* g_playerDashTexture = nullptr;
+static ID3D11ShaderResourceView* g_formTexture = nullptr;
+static ID3D11ShaderResourceView* g_effectTexture = nullptr;
 
 static ID3D11ShaderResourceView* g_stretchTexture = nullptr;
+static ID3D11ShaderResourceView* g_stretchVerticalTexture = nullptr;
 
 static	ID3D11Device* g_pDevice = NULL;
 static	ID3D11DeviceContext* g_pContext = NULL;
 
-static float g_atAngle = 1.0f;
+static float g_invincibleTimer = 0.0f;//無敵の残り時間
+
+static int g_jumpAnimCount = 0;//コマ用の待ちカウンタ
+static bool g_isLanding = false;//着地アニメを再生中か
 
 //*****************************************************************************
 // プロトタイプ宣言
@@ -137,16 +169,21 @@ static bool HitEnemy(const XMFLOAT2& pos, const XMFLOAT2& size);
 static void ConsumeWater(Player& player, float stretchDistance);
 static void StartStretch(Player& player);
 static void UpdateStretchTip(Player& player, const XMFLOAT2& direction);
-static void DrawWaterGauge(const Player& player);
-static void DrawScreenRect(float x, float y, float width, float height, const XMFLOAT4& color);
-static void DrawScreenRectCrop(float x, float y, float width, float height, float texRight, const XMFLOAT4& color);
 static float LimitStretchLength(Player& player, float nextLength);
 static void DrawStretchBody(const XMFLOAT2& start,const XMFLOAT2& tip,const XMFLOAT2& size);
+static void TransformCollectedItem(const Player& player);
+static void DrawCollisionDebug(const Player& player);
 
 //--------------------跡の関数--------------------
-static void SpaenTrail(const XMFLOAT2& pos, float direction);
+static void SpaenTrail(const XMFLOAT2& pos, const XMFLOAT2& size, float direction);
 static void UpdateTrails();
-static void DrawTrails(const XMFLOAT2& size);
+static void DrawTrails();
+
+//--------------------無敵関数--------------------
+static void UpdateDamage(Player& player);
+
+//--------------------ジャンプ関数--------------------
+static bool StepJumpAnim();
 
 #pragma endregion
 
@@ -181,10 +218,28 @@ void PlayerInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 	//ジャンプ
 	metadata = {};
 	image.Release();
-	hr = LoadFromWICFile(L"asset\\texture\\jyanputohurikotohensin_02_2.png", WIC_FLAGS_IGNORE_SRGB, &metadata, image);
+	hr = LoadFromWICFile(L"asset\\texture\\jump.png", WIC_FLAGS_IGNORE_SRGB, &metadata, image);
 	if (SUCCEEDED(hr))
 	{
 		hr = CreateShaderResourceView(Direct3D_GetDevice(), image.GetImages(), image.GetImageCount(), metadata, &g_playerJumpTexture);
+	}
+
+	//ダッシュ
+	metadata = {};
+	image.Release();
+	hr = LoadFromWICFile(L"asset\\texture\\jyanputohurikotohensin_02_2.png", WIC_FLAGS_IGNORE_SRGB, &metadata, image);
+	if (SUCCEEDED(hr))
+	{
+		hr = CreateShaderResourceView(Direct3D_GetDevice(), image.GetImages(), image.GetImageCount(), metadata, &g_playerDashTexture);
+	}
+
+   // アイテム変身用テクスチャ
+	metadata = {};
+	image.Release();
+	hr = LoadFromWICFile(L"asset\\texture\\jyanputohurikotohensin.png", WIC_FLAGS_IGNORE_SRGB, &metadata, image);
+	if (SUCCEEDED(hr))
+	{
+      CreateShaderResourceView(Direct3D_GetDevice(), image.GetImages(), image.GetImageCount(), metadata, &g_formTexture);
 	}
 
 	//跡
@@ -196,33 +251,36 @@ void PlayerInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 		hr = CreateShaderResourceView(Direct3D_GetDevice(), image.GetImages(), image.GetImageCount(), metadata, &g_effectTexture);
 	}
 
-
-	// 水分ゲージの外枠テクスチャ
-	metadata = {};
-	image.Release();
-	hr = LoadFromWICFile(L"asset\\texture\\Water.png", WIC_FLAGS_NONE, &metadata, image);
-	if (SUCCEEDED(hr))
-	{
-		CreateShaderResourceView(Direct3D_GetDevice(), image.GetImages(), image.GetImageCount(), metadata, &g_waterTexture);
-	}
-
-	// 水分ゲージの水色部分テクスチャ
-	metadata = {};
-	image.Release();
-	hr = LoadFromWICFile(L"asset\\texture\\Water1.png", WIC_FLAGS_NONE, &metadata, image);
-	if (SUCCEEDED(hr))
-	{
-		CreateShaderResourceView(Direct3D_GetDevice(), image.GetImages(), image.GetImageCount(), metadata, &g_waterFillTexture);
-	}
-
 	// 伸びた体のテクスチャ
 	metadata = {};
 	image.Release();
-	hr = LoadFromWICFile(L"asset\\texture\\nobi.png", WIC_FLAGS_NONE, &metadata, image);
+	hr = LoadFromWICFile(L"asset\\texture\\nobi_02.png", WIC_FLAGS_NONE, &metadata, image);
 	if (SUCCEEDED(hr))
 	{
 		CreateShaderResourceView(Direct3D_GetDevice(), image.GetImages(), image.GetImageCount(), metadata, &g_stretchTexture);
 	}
+	
+	// 縦に伸ばす体のテクスチャ
+	metadata = {};
+	image.Release();
+
+	hr = LoadFromWICFile(L"asset\\texture\\03.png",WIC_FLAGS_NONE, &metadata, image);
+
+	if (SUCCEEDED(hr))
+	{
+		CreateShaderResourceView(Direct3D_GetDevice(),image.GetImages(),image.GetImageCount(),metadata,&g_stretchVerticalTexture);
+	}
+
+	// 跡のテクスチャ（伸びのテクスチャと同じなので後ほど消す）
+	metadata = {};
+	image.Release();
+	hr = LoadFromWICFile(L"asset\\texture\\nobi_02.png", WIC_FLAGS_NONE, &metadata, image);
+	if (SUCCEEDED(hr))
+	{
+		CreateShaderResourceView(Direct3D_GetDevice(), image.GetImages(), image.GetImageCount(), metadata, &g_effectTexture);
+	}
+
+	WaterGaugeInitialize(pDevice);
 
 	detachedBody.clear();
 }
@@ -237,11 +295,49 @@ void PlayerFinalize()
 
 	//テクスチャの開放
 	SAFE_RELEASE(g_playerTexture);
-	SAFE_RELEASE(g_playerJumpTexture);
+    SAFE_RELEASE(g_playerJumpTexture);
+	SAFE_RELEASE(g_formTexture);
 	SAFE_RELEASE(g_effectTexture);
-	SAFE_RELEASE(g_waterTexture);
-	SAFE_RELEASE(g_waterFillTexture);
 	SAFE_RELEASE(g_stretchTexture);
+	SAFE_RELEASE(g_stretchVerticalTexture);
+}
+
+//*****************************************************************************
+// プレイヤの変形処理
+//*****************************************************************************
+void PlayerTransform(int itemType)
+{
+	// ガード処理
+	if (!g_player) return;
+	
+	switch (itemType)
+	{
+	case RINGO:
+		g_transformTarget = 6;
+		break;
+	case KAGI:
+		g_transformTarget = 7;
+		break;
+	case PAN:
+		g_transformTarget = 8;
+		break;
+	default:
+		return;
+	}
+}
+
+//*****************************************************************************
+// プレイヤの変形終了処理
+//*****************************************************************************
+void PlayerClearTransform()
+{
+
+	WaterGaugeFinalize();
+
+	if (g_player)
+	{
+		g_player->SetForm(-1);
+	}
 }
 
 //*****************************************************************************
@@ -257,6 +353,24 @@ void PlayerUpdate()
 
 	//中身を取り出す
 	Player& player = *g_player;
+	PlayerPoisonUpdate();
+
+	// ボタン保存
+	const bool transformButtonPressed =	GamepadIsPressed(BUTTON_X) || Keyboard_IsKeyDownTrigger(KK_Q);
+
+	// 変身判定
+	if (transformButtonPressed)
+	{
+		if (player.GetForm() != -1)
+		{// 変身
+			PlayerClearTransform();
+		}
+		else if (g_transformTarget != -1)
+		{// 変身解除
+			player.SetForm(g_transformTarget);
+			g_transformTarget = -1;
+		}
+	}
 
 	for (DetachedBody& body : detachedBody)
 	{
@@ -316,6 +430,10 @@ void PlayerUpdate()
 	////移動と当たり判定
 	//MoveAndCollide(player);
 
+	//
+	PlayerPoisonUpdate();
+
+	UpdateDamage(player);
 
 	if (CheckPlayerDead(player))
 	{
@@ -324,6 +442,25 @@ void PlayerUpdate()
 
 	UpdateTrails();
 
+}
+
+static void TransformCollectedItem(const Player& player)
+{
+	Item* const* items = GetItem();
+
+	for (int i = 0; i < ITEM_MAX; ++i)
+	{
+		if (items[i] == nullptr)
+		{
+			continue;
+		}
+
+		if (CheckBoxCollider(player.GetPos(), items[i]->GetPos(),
+			player.GetSize(), items[i]->GetScale()))
+		{
+			PlayerTransform(static_cast<int>(items[i]->GetType()));
+		}
+	}
 }
 
 //*****************************************************************************
@@ -335,10 +472,21 @@ void PlayerDraw()
 	if (!g_player) return;
 
 	const Player& player = *g_player;
+	const int form = player.GetForm();
+	// アイテム変形があるときはテクスチャをアイテム変形に、それ以外は通常テクスチャ
+	ID3D11ShaderResourceView* playerTexture = (form >= 0 && g_formTexture) ? g_formTexture : g_playerTexture;
+	//プレイヤーのα値設定（ダメージを受けた時）
+	float alpha = (g_invincibleTimer > 0.0f) ? INVINCIBLE_ALPHA : 1.0f;
+	XMFLOAT4 color = { 1.0f, 1.0f, 1.0f, alpha };
 
-	DrawTrails({ player.GetSize().x / 2, player.GetSize().y / 2});
+	//ジャンプ画像を使うかどうか（ジャンプ中or着地アニメ中）
+	const bool useJumpTex = (player.GetState() == Player::JUMP) || (player.GetState() == Player::IDLE && g_isLanding);
+
+
+	DrawTrails();
+
 	//テクスチャ
-	Direct3D_GetDeviceContext()->PSSetShaderResources(0, 1, &g_playerTexture);
+    Direct3D_GetDeviceContext()->PSSetShaderResources(0, 1, &playerTexture);
 	SetBlendState(BLENDSTATE_ALFA);
 
 	//仮の地面・壁
@@ -354,7 +502,7 @@ void PlayerDraw()
 		DrawStretchBody(body.stretchStart, body.stretchTip, body.playerSize);
 	}
 
-	Direct3D_GetDeviceContext()->PSSetShaderResources(0, 1, &g_playerTexture);
+	Direct3D_GetDeviceContext()->PSSetShaderResources(0, 1, &playerTexture);
 
 	if (player.GetState() != Player::WATERMOVE && player.GetState() != Player::JUMP && player.GetState() != Player::DASH)
 	{
@@ -363,8 +511,14 @@ void PlayerDraw()
 			-player.GetSize().y
 		};
 
-		DrawSpriteEx(player.GetPos(), drawSize,COLOR_PLAYER, player.GetTexFrame(), 3, 3);
+		// 各テクスチャに合わせたフレームレート
+		const int frame = form >= 0 ? form : player.GetTexFrame();
+
+		DrawSpriteEx(player.GetPos(), drawSize, color,frame, 3, 3);
+
+		// DrawSpriteEx(player.GetPos(), drawSize, color, player.GetTexFrame(), 3, 3);
 	}
+
 
 
 	if (player.GetState() == Player::WATERMOVE)
@@ -376,18 +530,54 @@ void PlayerDraw()
 		);
 	}
 
-	if (player.GetState() == Player::JUMP ||player.GetState() == Player::DASH)
+	//ジャンプ
+	if (useJumpTex)
 	{
 		XMFLOAT2 drawSize{
 			player.GetSize().x * player.GetDirection(),
 			-player.GetSize().y
 		};
 
-		Direct3D_GetDeviceContext()->PSSetShaderResources(0, 1, &g_playerJumpTexture);
-		DrawSpriteEx(player.GetPos(), drawSize, COLOR_PLAYER, player.GetTexFrame(), 4, 4, 1024.0f, 1024.0f);
+		Direct3D_GetDeviceContext()->PSSetShaderResources(0, 1, &playerTexture);
+		if (form >= 0)
+		{
+			DrawSpriteEx(player.GetPos(), drawSize, COLOR_PLAYER, form, 3, 3);
+		}
+		else
+		{
+			Direct3D_GetDeviceContext()->PSSetShaderResources(0, 1, &g_playerJumpTexture);
+			DrawSpriteEx(player.GetPos(), drawSize, COLOR_PLAYER, player.GetTexFrame(), 3, 3, 1024.0f, 1024.0f);
+		}
+
 	}
-	
-	DrawWaterGauge(player);
+
+	if (player.GetState() == Player::DASH)
+	{
+		XMFLOAT2 drawSize{
+			player.GetSize().x * player.GetDirection(),
+			-player.GetSize().y
+		};
+
+      Direct3D_GetDeviceContext()->PSSetShaderResources(0, 1, &playerTexture);
+        if (form >= 0)
+		{
+			DrawSpriteEx(player.GetPos(), drawSize, COLOR_PLAYER, form, 3, 3);
+		}
+		else
+		{
+			Direct3D_GetDeviceContext()->PSSetShaderResources(0, 1, &g_playerDashTexture);
+			DrawSpriteEx(player.GetPos(), drawSize, COLOR_PLAYER, player.GetTexFrame(), 4, 4, 1024.0f, 1024.0f);
+		}
+	}
+
+	// 水分ゲージの描画
+    DrawCollisionDebug(player);
+
+	WaterGaugeDraw(player.GetWater(), player.GetMaxWater());
+	// ゲージの描画で変更したテクスチャを元に戻す
+	auto* context = Direct3D_GetDeviceContext();
+	ID3D11ShaderResourceView* previousTexture = nullptr;
+	context->PSGetShaderResources(0, 1, &previousTexture);
 
 }
 
@@ -406,6 +596,53 @@ static void DrawStretchBody(const XMFLOAT2& start, const XMFLOAT2& tip, const XM
 	XMFLOAT2 direction{ dx / length, dy / length };
 	// 縦向きかどうかを判断
 	bool ver = std::abs(dy) > std::abs(dx);
+
+	if (ver)
+	{
+		Direct3D_GetDeviceContext()->PSSetShaderResources(0, 1, &g_stretchVerticalTexture);
+
+		const bool up = dy > 0.0f;
+		const float sign = up ? 1.0f : -1.0f;
+		const float capHeight = size.y * 0.5f;
+
+		// 上段の画像を使用。上下方向はUVで合わせる
+		auto drawPart = [&](XMFLOAT2 pos, float height,
+			float uMin, float uMax)
+			{
+				DrawSpriteUV(
+					pos,
+					XMFLOAT2{ size.x, height },
+					COLOR_PLAYER,
+					XMFLOAT2{ uMin, up ? 0.0f : 1.0f / 3.0f },
+					XMFLOAT2{ uMax, up ? 1.0f / 3.0f : 0.0f },
+					0.0f
+				);
+			};
+
+		// 根元：画像の右
+		drawPart(
+			XMFLOAT2{start.x,start.y - sign * capHeight * 0.5f},
+			capHeight,
+			2.0f / 3.0f, 1.0f
+		);
+
+		// 胴体：画像の中央。ここだけ伸ばす
+		drawPart(
+			XMFLOAT2{(start.x + tip.x) * 0.5f,(start.y + tip.y) * 0.5f},
+			length,
+			1.0f / 3.0f, 2.0f / 3.0f
+		);
+
+		// 先端・顔：画像の左
+		drawPart(
+			XMFLOAT2{tip.x,tip.y + sign * capHeight * 0.5f},
+			capHeight,
+			0.0f, 1.0f / 3.0f
+		);
+
+		return;
+	}
+
 	// 縦じゃないかつ伸びてる
 	bool left = !ver && dx < 0.0f;
 
@@ -425,99 +662,26 @@ static void DrawStretchBody(const XMFLOAT2& start, const XMFLOAT2& tip, const XM
 				pos,
 				XMFLOAT2{ width, thickness },
 				COLOR_PLAYER,
-				XMFLOAT2{ left ? uMax : uMin, 1.0f / 3.0f },
-				XMFLOAT2{ left ? uMin : uMax, 2.0f / 3.0f },
+				XMFLOAT2{ left ? uMax : uMin, 2.0f / 3.0f },
+				XMFLOAT2{ left ? uMin : uMax, 1.0f },
 				rotation
 			);
 		};
 
 	drawPart(
-		XMFLOAT2{
-			start.x - direction.x * capWidth * 0.5f,
-			start.y - direction.y * capWidth * 0.5f
-		},
+		XMFLOAT2{start.x - direction.x * capWidth * 0.5f,start.y - direction.y * capWidth * 0.5f},
 		capWidth, 0.0f, 1.0f / 3.0f
 	);
 
 	drawPart(
-		XMFLOAT2{
-			(start.x + tip.x) * 0.5f,
-			(start.y + tip.y) * 0.5f
-		},
+		XMFLOAT2{(start.x + tip.x) * 0.5f,(start.y + tip.y) * 0.5f},
 		length, 1.0f / 3.0f, 2.0f / 3.0f
 	);
 
 	drawPart(
-		XMFLOAT2{
-			tip.x + direction.x * capWidth * 0.5f,
-			tip.y + direction.y * capWidth * 0.5f
-		},
+		XMFLOAT2{tip.x + direction.x * capWidth * 0.5f,tip.y + direction.y * capWidth * 0.5f},
 		capWidth, 2.0f / 3.0f, 1.0f
 	);
-}
-
-//*****************************************************************************
-// 水分ゲージの描画
-//*****************************************************************************
-static void DrawWaterGauge(const Player& player)
-{
-	const float maxWater = player.GetMaxWater();
-	const float waterRate = maxWater > 0.0f
-		? (std::clamp)(player.GetWater() / maxWater, 0.0f, 1.0f)
-		: 0.0f;
-
-	const float screenWidth = static_cast<float>(Direct3D_GetBackBufferWidth());
-	const float screenHeight = static_cast<float>(Direct3D_GetBackBufferHeight());
-	const float gaugeX = screenWidth * 0.5f;
-	const float gaugeY = screenHeight - WATER_GAUGE_BOTTOM - WATER_GAUGE_HEIGHT * 0.5f;
-	const float innerWidth = WATER_GAUGE_WIDTH - WATER_GAUGE_INSET_X * 2.0f;
-	const float innerLeft = gaugeX - WATER_GAUGE_WIDTH * 0.5f + WATER_GAUGE_INSET_X;
-
-	if (waterRate > 0.0f)
-	{
-		const float waterWidth = innerWidth * waterRate;
-
-		if (g_waterFillTexture)
-		{
-			Direct3D_GetDeviceContext()->PSSetShaderResources(0, 1, &g_waterFillTexture);
-			DrawScreenRectCrop(innerLeft + waterWidth * 0.5f, gaugeY - 1.0f, waterWidth, WATER_GAUGE_HEIGHT,
-				waterRate,
-				XMFLOAT4{ 1.0f, 1.0f, 1.0f, 1.0f });
-		}
-	}
-
-	if (g_waterTexture)
-	{
-		Direct3D_GetDeviceContext()->PSSetShaderResources(0, 1, &g_waterTexture);
-		DrawScreenRect(gaugeX, gaugeY, WATER_GAUGE_WIDTH, WATER_GAUGE_HEIGHT,
-			XMFLOAT4{ 1.0f, 1.0f, 1.0f, 1.0f });
-	}
-
-	// ゲージ描画で変更したテクスチャを戻す。
-	Direct3D_GetDeviceContext()->PSSetShaderResources(0, 1, &g_playerTexture);
-}
-
-static void DrawScreenRect(float x, float y, float width, float height, const XMFLOAT4& color)
-{
-	const XMFLOAT2 worldPos = Camera2D_ScreenToWorld(XMFLOAT2{ x, y });
-	const XMFLOAT2 worldRight = Camera2D_ScreenToWorld(XMFLOAT2{ x + width, y });
-	const XMFLOAT2 worldBottom = Camera2D_ScreenToWorld(XMFLOAT2{ x, y + height });
-
-	DrawSprite(worldPos,
-		XMFLOAT2{ std::abs(worldRight.x - worldPos.x), std::abs(worldBottom.y - worldPos.y) },
-		color);
-}
-
-static void DrawScreenRectCrop(float x, float y, float width, float height, float texRight, const XMFLOAT4& color)
-{
-	const XMFLOAT2 worldPos = Camera2D_ScreenToWorld(XMFLOAT2{ x, y });
-	const XMFLOAT2 worldRight = Camera2D_ScreenToWorld(XMFLOAT2{ x + width, y });
-	const XMFLOAT2 worldBottom = Camera2D_ScreenToWorld(XMFLOAT2{ x, y + height });
-
-	DrawSpriteCrop(worldPos,
-		XMFLOAT2{ std::abs(worldRight.x - worldPos.x), std::abs(worldBottom.y - worldPos.y) },
-		color,
-		texRight);
 }
 
 //*****************************************************************************
@@ -546,11 +710,30 @@ static void PlayerIdle(Player& player)
 
 	//今のコマ番号を取り出す
 	int frame = player.GetTexFrame();
-	frame--;
 
-	if (frame < 0)
+	//着地アニメを再生中
+	if (g_isLanding)
 	{
-		frame = 0;
+		//着地アニメ
+		if (StepJumpAnim())
+		{
+			frame++;
+			if (frame > JUMP_LAND_LAST)
+			{
+				//着地アニメ終了
+				g_isLanding = false;
+				frame = 0;
+			}
+		}
+	}
+	else
+	{
+		//移動終了時のアニメーション巻き戻し
+		frame--;
+		if (frame < 0)
+		{
+			frame = 0;
+		}
 	}
 
 	player.SetTexFrame(frame);
@@ -606,6 +789,13 @@ static void PlayerMove(Player& player)
 		return;
 	}
 
+	//着地アニメ再生中に歩き出したら、移動の0コマ目からやり直す
+	if (g_isLanding)
+	{
+		g_isLanding = false;
+		player.SetTexFrame(0);
+	}
+
 	XMFLOAT2 direction{ 0.0f, 0.0f };
 
 	// 向きの決定
@@ -641,10 +831,18 @@ static void PlayerMove(Player& player)
 	if (time >= TRAIL_INTERVAL)
 	{
 		XMFLOAT2 pos = player.GetPos();
+		XMFLOAT2 size = player.GetSize();
 
-		pos.y += player.GetPos().y / 1.3f;
+		XMFLOAT2 trailSize = { size.x / 1.5f, size.y / 1.5f };
+
+		float footY = pos.y - size.y / 2.0f;
+
+		XMFLOAT2 trailPos;
+		trailPos.x = pos.x - player.GetDirection() * size.x * TRAIL_BACK_RATE;
+		trailPos.y = footY + trailSize.y / 2.0f - trailSize.y * TRAIL_BOTTOM_MARGIN;
+
 		//今の位置に跡を出す
-		SpaenTrail(pos, player.GetDirection());
+		SpaenTrail(trailPos, trailSize, player.GetDirection());
 		time = 0.0f;
 	}
 
@@ -677,13 +875,39 @@ static void PlayerJump(Player& player)
 	//空中でも左右に動ける
 	ApplyMoveInput(player);
 
-	int frame = player.GetTexFrame();
-	frame++;
+	//「+」：上　「-」：下
+	const float vy = player.GetVelocity().y;
 
-	if (frame > JUMP_FRAME_MAX)
+	int frame = player.GetTexFrame();
+	if (vy < -JUMP_APEX_RANGE)
 	{
-		frame = JUMP_FRAME_MAX;
+		//落下中
+		frame = JUMP_FALL_FRAME;
 	}
+	else if (vy < JUMP_APEX_RANGE)
+	{
+		//頂上付近
+		frame = JUMP_APEX_FRAME;
+	}
+	else if (frame <= JUMP_TAKEOFF_LAST)
+	{
+		//踏み切り中
+		if (StepJumpAnim())
+		{
+			frame++;
+		}
+	}
+	else
+	{
+		//上昇中
+		frame = JUMP_RISE_FRAME;
+	}
+
+
+	//if (frame > JUMP_FRAME_MAX)
+	//{
+	//	frame = JUMP_FRAME_MAX;
+	//}
 	player.SetTexFrame(frame);
 }
 
@@ -733,12 +957,33 @@ static void PlayerDash(Player& player)
 static void StartJump(Player& player)
 {
 	XMFLOAT2 velocity = player.GetVelocity();
-	//上向きに初速度を与える
-	velocity.y = PLAYER_JUMP_SPEED;
+
+	//√(2xジャンプ高さx重力)を実装
+	velocity.y = std::sqrtf(2.0f * PLAYER_JUMP_HEIGHT * GRAVITY);
+
 	player.SetVelocity(velocity);
 	player.SetIsGround(false);
 	player.SetState(Player::JUMP);
 	player.SetTexFrame(0);
+	g_jumpAnimCount = 0;
+	g_isLanding = false;//着地中にジャンプしたら着地アニメを中断
+}
+
+//*****************************************************************************
+// 特定のフレーム数まで来たらtureを返す
+//*****************************************************************************
+static bool StepJumpAnim()
+{
+	g_jumpAnimCount++;
+
+	//4フレーム経ったら
+	if (g_jumpAnimCount <= JUMP_ANIM_WAIT)
+	{
+		g_jumpAnimCount = 0;
+		return true;
+	}
+
+	return false;
 }
 
 //*****************************************************************************
@@ -863,6 +1108,7 @@ static void StartDash(Player& player)
 	player.SetDashTimer(0.0f);
 	player.SetState(Player::DASH);
 	player.SetTexFrame(4);
+	g_isLanding = false;//着地アニメの中断
 }
 
 //*****************************************************************************
@@ -1089,6 +1335,23 @@ static void MoveAndCollide(Player& player)
 		velocity.x = 0.0f;
 	}
 
+	//スイッチの横の当たり判定（横から押し込めないようにする）
+	if (SwitchHitTest(pos, sizeForX, hitPos, hitSize))
+	{
+		//右に移動している
+		if (velocity.x > 0.0f)
+		{
+			pos.x = hitPos.x - hitSize.x / 2 - size.x / 2;
+		}
+		//左に移動している
+		else if (velocity.x < 0.0f)
+		{
+			pos.x = hitPos.x + hitSize.x / 2 + size.x / 2;
+		}
+
+		velocity.x = 0.0f;
+	}
+
 	pos.y += velocity.y * FRAME_TIME;
 
 	bool isLanded = false;//地面と接しているか
@@ -1128,6 +1391,24 @@ static void MoveAndCollide(Player& player)
 		velocity.y = 0.0f;
 	}
 
+	//スイッチの着地当たり判定
+	if (SwitchHitTest(pos, size, hitPos, hitSize))
+	{
+		//着地した
+		if (velocity.y < 0.0f)
+		{
+			pos.y = hitPos.y + hitSize.y / 2 + size.y / 2;
+			isLanded = true;
+		}
+		//天井
+		else if (velocity.y > 0.0f)
+		{
+			pos.y = hitPos.y - hitSize.y / 2 - size.y / 2;
+		}
+
+		velocity.y = 0.0f;
+	}
+
 	player.SetPos(pos);
 	player.SetVelocity(velocity);
 
@@ -1141,6 +1422,10 @@ static void MoveAndCollide(Player& player)
 	if (isLanded && player.GetState() == Player::JUMP)
 	{
 		player.SetState(Player::IDLE);
+
+		player.SetTexFrame(JUMP_LAND_FIRST);
+		g_jumpAnimCount = 0;
+		g_isLanding = true;
 	}
 	else if (!isLanded && (player.GetState() == Player::IDLE || player.GetState() == Player::MOVE))
 	{
@@ -1149,23 +1434,6 @@ static void MoveAndCollide(Player& player)
 
 
 }
-
-//*****************************************************************************
-// 地面と当たっているか調べる
-//*****************************************************************************
-//static bool HitTestField(const XMFLOAT2& pos, const XMFLOAT2& size, XMFLOAT2& hitPos, XMFLOAT2& hitSize)
-//{
-//	for (const TestBlock& block : TEST_BLOCKS)
-//	{
-//		if (CheckBoxCollider(pos, block.pos, size, block.size))
-//		{
-//			hitPos = block.pos;
-//			hitSize = block.size;
-//			return true;
-//		}
-//	}
-//	return false;
-//}
 
 static bool MapCollision(const XMFLOAT2& pos, const XMFLOAT2& size, XMFLOAT2& hitPos, XMFLOAT2& hitSize, int& hitTileID)
 {
@@ -1278,6 +1546,14 @@ static bool HitEnemy(const XMFLOAT2& pos, const XMFLOAT2& size)
 }
 
 //*****************************************************************************
+// 無敵関数
+//*****************************************************************************
+static void UpdateDamage(Player& player)
+{
+	g_invincibleTimer =	(std::max)(0.0f, g_invincibleTimer - FRAME_TIME);
+}
+
+//*****************************************************************************
 // プレイヤーの座標を取得
 //*****************************************************************************
 const XMFLOAT2& PlayerGetPos()
@@ -1310,7 +1586,7 @@ static void UpdateStretchTip(Player& player, const XMFLOAT2& direction)
 //*****************************************************************************
 // 跡を出す関数
 //*****************************************************************************
-static void SpaenTrail(const XMFLOAT2& pos, float direction)
+static void SpaenTrail(const XMFLOAT2& pos, const XMFLOAT2& size,  float direction)
 {
 	for (int i = 0; i < TRAIL_MAX; i++)
 	{
@@ -1319,6 +1595,7 @@ static void SpaenTrail(const XMFLOAT2& pos, float direction)
 		{
 			g_trails[i].used = true;
 			g_trails[i].pos = pos;
+			g_trails[i].size = size;
 			g_trails[i].direction = direction;
 			g_trails[i].life = TRAIL_LIFE;
 
@@ -1353,7 +1630,7 @@ static void UpdateTrails()
 //*****************************************************************************
 // 跡の描画
 //*****************************************************************************
-static void DrawTrails(const XMFLOAT2& size)
+static void DrawTrails()
 {
 	Direct3D_GetDeviceContext()->PSSetShaderResources(0, 1, &g_effectTexture);
 
@@ -1367,9 +1644,9 @@ static void DrawTrails(const XMFLOAT2& size)
 		//残り時間の割合を透明度にする
 		float alpha = g_trails[i].life / TRAIL_LIFE;
 
-		XMFLOAT2 drawSize{ size.x * g_trails[i].direction, -size.y };
+		XMFLOAT2 drawSize{ g_trails[i].size.x * g_trails[i].direction, -g_trails[i].size.y};
 
-		DrawSpriteEx(g_trails[i].pos, drawSize, XMFLOAT4(1, 1, 1, alpha), TRAIL_FRAME, 3, 3, 1020.0f, 1020.0f);
+		DrawSpriteEx(g_trails[i].pos, drawSize, XMFLOAT4(1, 1, 1, alpha), TRAIL_FRAME, 3, 3);
 	}
 }
 
@@ -1386,4 +1663,226 @@ Player* GetPlayer()
 	}
 	//まだemplaceされていない（空っぽ）ならnullptrを返す
 	return nullptr;
+}
+
+//*****************************************************************************
+// プレイヤーのダメージ処理
+//*****************************************************************************
+// ダメージ後に処理がある用にbool型
+bool PlayerTakeDamage(float damage)
+{
+	// ガード処理
+	if (!g_player || damage <= 0.0f) return false;
+
+	Player& player = *g_player;
+
+	// 死亡中または無敵中
+	if (player.GetState() == Player::DEAD || g_invincibleTimer > 0.0f) return false; 
+
+	player.SetWater(player.GetWater() - damage);
+	g_invincibleTimer = INVINCIBLE_TIME;
+
+	return true;
+}
+
+//*****************************************************************************
+// プレイヤ回復(アイテムでの) 
+//*****************************************************************************
+void PlayerCollectItem(int itemType)
+{
+    if (!g_player)
+	{
+		return;
+	}
+
+	if (itemType == MUSHROOM)
+	{
+		g_player->SetPoisonCount(POISON_COUNT);
+		g_player->SetPoisonDamage(POISON_DAMAGE);
+		g_player->SetPoisonTimer(0.0f);
+   }
+
+	// 水分回復。上限はSetWaterで制限される
+	g_player->SetWater(g_player->GetWater() + 20.0f);
+
+	// アイテムに応じた変形
+	PlayerTransform(itemType);
+}
+
+
+//*****************************************************************************
+// プレイヤ判定の描画　
+//*****************************************************************************
+// これはマジ気にしないで大丈夫です。
+static void DrawCollisionDebug(const Player& player)
+{
+	auto* context = Direct3D_GetDeviceContext();
+
+	// 単色描画用の白いテクスチャ
+	const unsigned int pixel = 0xffffffffu;
+
+	D3D11_TEXTURE2D_DESC desc{};
+	desc.Width = 1;
+	desc.Height = 1;
+	desc.MipLevels = 1;
+	desc.ArraySize = 1;
+	desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+	desc.SampleDesc.Count = 1;
+	desc.Usage = D3D11_USAGE_IMMUTABLE;
+	desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+
+	D3D11_SUBRESOURCE_DATA data{};
+	data.pSysMem = &pixel;
+	data.SysMemPitch = sizeof(pixel);
+
+	ID3D11Texture2D* texture = nullptr;
+	auto* device = Direct3D_GetDevice();
+
+	if (FAILED(device->CreateTexture2D(&desc, &data, &texture)))
+	{
+		return;
+	}
+
+	ID3D11ShaderResourceView* whiteTexture = nullptr;
+	HRESULT hr = device->CreateShaderResourceView(
+		texture, nullptr, &whiteTexture
+	);
+	texture->Release();
+
+	if (FAILED(hr)) return;
+
+	// 元のテクスチャを保存
+	ID3D11ShaderResourceView* previousTexture = nullptr;
+	context->PSGetShaderResources(0, 1, &previousTexture);
+	context->PSSetShaderResources(0, 1, &whiteTexture);
+	SetBlendState(BLENDSTATE_ALFA);
+
+	auto drawBox = [](const XMFLOAT2& pos,
+		const XMFLOAT2& size,
+		const XMFLOAT4& color)
+		{
+			constexpr float line = 0.025f;
+
+			DrawSprite(
+				XMFLOAT2{ pos.x, pos.y + size.y * 0.5f },
+				XMFLOAT2{ size.x, line }, color
+			);
+			DrawSprite(
+				XMFLOAT2{ pos.x, pos.y - size.y * 0.5f },
+				XMFLOAT2{ size.x, line }, color
+			);
+			DrawSprite(
+				XMFLOAT2{ pos.x - size.x * 0.5f, pos.y },
+				XMFLOAT2{ line, size.y }, color
+			);
+			DrawSprite(
+				XMFLOAT2{ pos.x + size.x * 0.5f, pos.y },
+				XMFLOAT2{ line, size.y }, color
+			);
+		};
+
+	const XMFLOAT2 pos = player.GetPos();
+	const XMFLOAT2 size = player.GetSize();
+
+	// 地形：緑、プレイヤーと重なっていたら赤
+	for (const TILE& tile : GetTiles())
+	{
+		if (!tile.use || !TileIsSolid(tile.txt + 1))
+		{
+			continue;
+		}
+
+		bool overlap = CheckBoxCollider(
+			pos, tile.pos, size, tile.size
+		);
+
+		drawBox(
+			tile.pos, tile.size,
+			overlap
+			? XMFLOAT4{ 1, 0, 0, 1 }
+			: XMFLOAT4{ 0, 1, 0, 1 }
+		);
+	}
+
+	// 切り離した体：紫
+	for (const DetachedBody& body : detachedBody)
+	{
+		drawBox(body.pos, body.size, XMFLOAT4{ 1, 0, 1, 1 });
+	}
+
+	// プレイヤー：水色
+	drawBox(pos, size, XMFLOAT4{ 0, 1, 1, 1 });
+
+	// 元のテクスチャに戻す
+	context->PSSetShaderResources(0, 1, &previousTexture);
+
+	if (previousTexture) previousTexture->Release();
+	whiteTexture->Release();
+}
+
+//*****************************************************************************
+// プレイヤの毒状態　
+//*****************************************************************************
+void PlayerPoisonUpdate()
+{
+	Player& player = *g_player;// プレイヤー取得
+
+	float timer;// 変更後タイマー
+
+	
+	if ((player.GetPoisonCount() != 0) && (player.GetPoisonTimar() <= 0.0f))
+	{	// 条件に当てはまる際毒ダメージ処理
+
+		// カウントを１減らす
+		player.SetPoisonCount(player.GetPoisonCount() - 1);
+
+		// ダメージ処理
+		if ((player.GetHp() - player.GetPoisonDamage()) > 0.0f)
+		{
+			PlayerTakeDamage(player.GetPoisonDamage());
+		}
+		
+		// プレイヤーがやられたら
+		if (player.GetHp() <= 0.0f)
+		{
+			PlayerTakeDamage(player.GetPoisonDamage());
+			player.SetPoisonCount(0);
+			player.SetPoisonDamage(0.0f);
+			player.SetPoisonTimer(0.0f);
+
+			return;
+		}
+
+		// 毒の回数が0になった場合
+		if (player.GetPoisonCount() == 0)
+		{
+			player.SetPoisonDamage(0.0f);
+			player.SetPoisonTimer(0.0f);
+			return;
+		}
+
+		// クールタイムを元に
+		player.SetPoisonTimer(POISON_COOLTIME);
+	}
+	else if ((player.GetPoisonCount() == 0) && (player.GetPoisonTimar() <= 0.0f))
+	{	// 毒が終わったら
+
+		player.SetPoisonDamage(0.0f);
+		player.SetPoisonTimer(0.0f);
+	}
+
+	// タイマー減らし
+	if (player.GetPoisonDamage() != 0.0f)
+	{
+		timer = (std::max)(0.0f, player.GetPoisonTimar() - FRAME_TIME);
+
+		if (timer > 0.0f)
+		{
+			player.SetPoisonTimer(timer);
+		}
+		else
+		{
+			player.SetPoisonTimer(0.0f);
+		}
+	}
 }
