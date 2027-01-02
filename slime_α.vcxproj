@@ -147,7 +147,6 @@
     <ClCompile Include="enemy.cpp" />
     <ClCompile Include="fade.cpp" />
     <ClCompile Include="fallingFloor.cpp" />
-    <ClCompile Include="FIeld.cpp" />
     <ClCompile Include="Game.cpp" />
     <ClCompile Include="GameOver.cpp" />
     <ClCompile Include="item.cpp" />
@@ -166,6 +165,7 @@
     <ClCompile Include="Result.cpp" />
     <ClCompile Include="shader.cpp" />
     <ClCompile Include="sprite.cpp" />
+    <ClCompile Include="stage.cpp" />
     <ClCompile Include="switch.cpp" />
     <ClCompile Include="Title.cpp" />
     <ClCompile Include="waterGauge.cpp" />
@@ -190,7 +190,6 @@
     <ClInclude Include="enemy.h" />
     <ClInclude Include="fade.h" />
     <ClInclude Include="fallingFloor.h" />
-    <ClInclude Include="FIeld.h" />
     <ClInclude Include="Game.h" />
     <ClInclude Include="GameOver.h" />
     <ClInclude Include="item.h" />
@@ -208,6 +207,7 @@
     <ClInclude Include="Result.h" />
     <ClInclude Include="shader.h" />
     <ClInclude Include="sprite.h" />
+    <ClInclude Include="stage.h" />
     <ClInclude Include="switch.h" />
     <ClInclude Include="Title.h" />
     <ClInclude Include="waterGauge.h" />

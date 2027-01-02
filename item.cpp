@@ -37,11 +37,11 @@ namespace
 {
 	//optional：値が存在するかもしれないし、しないかもしれない（ぬるぽかどうか判断する）
 	Item* g_item[ITEM_MAX]{};
- static	ID3D11ShaderResourceView* g_Texture = NULL;
+    static	ID3D11ShaderResourceView* g_Texture = NULL;
 	static ID3D11ShaderResourceView* g_MushroomTexture = NULL;
 
-	ID3D11Device* g_pDevice;
-	ID3D11DeviceContext* g_pContext;
+	static ID3D11Device* g_pDevice;
+	static ID3D11DeviceContext* g_itemContext;
 }
 
 //*****************************************************************************
@@ -65,7 +65,7 @@ void ItemInitialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 	// アイテム共通リソース初期化
 
 	g_pDevice = pDevice;
-	g_pContext = pContext;
+	g_itemContext = pContext;
 
 	// テクスチャ読み込み
 	TexMetadata		metadata;
@@ -189,10 +189,11 @@ void Item::Update()
 			if (itemType == KINOMI)				// 仮　タイプが木の実なら
 			{
 				SetDelete(true);// 自分に消去の予約
-			PlayerCollectItem(static_cast<int>(itemType));
+				PlayerCollectItem(static_cast<int>(itemType));
 
-			SetContactTrigger(true);
+				SetContactTrigger(true);
 
+			}
 			if (itemType != PAN)				// 仮　タイプがパンでないなら
 			{
 				SetDelete(true);// 自分に消去の予約
@@ -202,6 +203,7 @@ void Item::Update()
 			{
 				SetLightPower(2.0f, 600);
 			}
+			
 		}
 	}
 	else
@@ -259,15 +261,14 @@ void Item::Draw()
 	case GLOWING_ORE:
 		m_animFrame = 0.5;
 		break;
-   case MUSHROOM:
+    case MUSHROOM:
 		m_animFrame = 0;
 		break;
 	}
 
 	// アイテム描画
-    ID3D11ShaderResourceView* itemTexture =
-		GetType() == MUSHROOM ? g_MushroomTexture : g_Texture;
-	g_pContext->PSSetShaderResources(0, 1, &itemTexture);//使用するテクスチャを設定
+    ID3D11ShaderResourceView* itemTexture = GetType() == MUSHROOM ? g_MushroomTexture : g_Texture;
+	g_itemContext->PSSetShaderResources(0, 1, &itemTexture);//使用するテクスチャを設定
 
 	DrawSpriteEx(GetPos(), enemyScale, GetColor(), m_animFrame, 4, 4);
 }

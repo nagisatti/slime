@@ -61,6 +61,13 @@ struct DetachedBody
 	XMFLOAT2 playerSize{};
 };
 
+struct FrozenPara
+{
+	bool isFrozen = false;
+	float freezeTimer = 0.0f;
+	float moveSpeedRate = 1.0f;
+};
+
 //*****************************************************************************
 // クラス
 //*****************************************************************************
