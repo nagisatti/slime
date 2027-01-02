@@ -20,6 +20,7 @@
 #include "chibi.h"
 #include "chibiUI.h"
 #include "switch.h"
+#include "stage.h"
 
 static LIGHTOBJECT GlobalLight;
 
@@ -38,6 +39,7 @@ void Game_Initialize(ID3D11Device* pDevice, ID3D11DeviceContext* pContext)
 	ChibiUIInitialize(pDevice, pContext);
 	ItemInitialize(pDevice, pContext);
 	BackGroundInitialize(pDevice, pContext);
+	StageInitialize();
 
 	GlobalLight.SetEnable(false);
 
@@ -90,7 +92,7 @@ void Game_Update()
 	}
 	//�X�V����				//��ԏ�
 	GamepadUpdate();
-
+	StageUpdate();
 	Camera2D_Update();
 	PlayerUpdate();
 	if(!MapEditor()){SetCamera2DPosition(PlayerGetPos());}

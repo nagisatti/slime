@@ -84,9 +84,6 @@
     <ClCompile Include="Audio.cpp">
       <Filter>common\Sound</Filter>
     </ClCompile>
-    <ClCompile Include="FIeld.cpp">
-      <Filter>Game\Map</Filter>
-    </ClCompile>
     <ClCompile Include="fade.cpp">
       <Filter>common\Graphics</Filter>
     </ClCompile>
@@ -170,6 +167,9 @@
     <ClCompile Include="fallingFloor.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
+    <ClCompile Include="stage.cpp">
+      <Filter>Game\Map</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="camera.h">
@@ -201,9 +201,6 @@
     </ClInclude>
     <ClInclude Include="Audio.h">
       <Filter>common\Sound</Filter>
-    </ClInclude>
-    <ClInclude Include="FIeld.h">
-      <Filter>Game\Map</Filter>
     </ClInclude>
     <ClInclude Include="Manager.h">
       <Filter>Game\Scene</Filter>
@@ -292,6 +289,9 @@
     </ClInclude>
     <ClInclude Include="fallingFloor.h">
       <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="stage.h">
+      <Filter>Game\Map</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
